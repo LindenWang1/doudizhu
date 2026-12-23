@@ -1,24 +1,39 @@
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { hintsFor, type Hints } from '../../ai/hints'
-import { comboThatBeats, viewFrom, type GameState, type Seat, type SeatIntent } from '../../engine'
+import { comboThatBeats, viewFrom, type Card, type GameState, type Seat, type SeatIntent } from '../../engine'
 import { adviceFor, type Advice } from '../../game/coach'
 import { problemWith, promptFor, tipFor } from '../../game/prompts'
 import type { Settings } from '../../game/settings'
+import { wholePlayFor } from '../../game/smartPick'
 import { EMOTE_IDS, type EmoteId } from '../../game/emotes'
 import { HUMAN, type Table } from '../../game/table'
 import { useHand } from '../../hooks/useHand'
 import { useShortcuts } from '../../hooks/useShortcuts'
 import { useCopy, type Copy } from '../../i18n'
+import { StakeLanterns } from '../art/Lanterns'
+import { DriftingCloud, NightVillage } from '../art/NightVillage'
 import { CardRow } from '../cards/PlayingCard'
 import { answersFor, Controls, HandTools } from './Controls'
+import { Spectacle } from './effects/Spectacle'
+import { useShake } from './effects/useShake'
 import { Hand } from './Hand'
-import { EmoteBubble, Moment, Opponent, Points, RoleTag, Trick, type Emote } from './Seats'
+import { EmoteBubble, Opponent, Points, Portrait, RoleTag, Trick, type Emote } from './Seats'
 import { LEFT, RIGHT } from './seatNames'
 import { Tip, useTips } from './Tip'
 import { TopBar } from './TopBar'
 
+/** An endgame puzzle on the table: other hands lie open and hints come from the solver. */
+export interface PuzzleView {
+  openSeats: Seat[]
+  choices: Hints
+  /** Said instead of the usual prompt, after a hint that isn't a play. */
+  note: string | null
+  onHint: (pick: (ids: number[]) => void) => void
+}
+
 interface TableScreenProps {
+  puzzle?: PuzzleView
   table: Table
   settings: Settings
   nameOf: (seat: Seat) => string
@@ -43,11 +58,12 @@ const NO_HINTS: Hints = { plays: [], passLooksBetter: false }
 const isYourPlay = (game: GameState) => game.phase === 'play' && game.turn === HUMAN
 
 /** Your turn: what you can do with it, and the hint you are up to. */
-function useYourTurn({ table, onAct, settings }: Pick<TableScreenProps, 'table' | 'onAct' | 'settings'>) {
+function useYourTurn({ table, onAct, settings, puzzle }: Pick<TableScreenProps, 'table' | 'onAct' | 'settings' | 'puzzle'>) {
   const { game } = table
   const hand = useHand(game.hands[HUMAN], settings.sortMode)
   const [hintIndex, setHintIndex] = useState(0)
-  const hints = useMemo(() => (isYourPlay(game) ? hintsFor(viewFrom(game, HUMAN)) : NO_HINTS), [game])
+  const choices = puzzle?.choices
+  const hints = useMemo(() => (isYourPlay(game) ? (choices ?? hintsFor(viewFrom(game, HUMAN))) : NO_HINTS), [game, choices])
   const combo = isYourPlay(game) && hand.pickedCards.length > 0 ? comboThatBeats(hand.pickedCards, game.trick.lastCombo) : null
   const canPass = isYourPlay(game) && game.trick.lastCombo !== null
 
@@ -56,9 +72,17 @@ function useYourTurn({ table, onAct, settings }: Pick<TableScreenProps, 'table' 
     onAct(intent)
   }
 
+  function tap(id: number) {
+    const card = game.hands[HUMAN].find((held) => held.id === id)
+    const whole = settings.smartPick && hand.pickedCards.length === 0 && card && wholePlayFor(card, hints.plays, game.trick.lastCombo)
+    if (whole) hand.pick(whole)
+    else hand.toggle(id)
+  }
+
   return {
     hand,
     hints,
+    tap,
     canPass,
     canPlay: combo !== null,
     send,
@@ -69,6 +93,7 @@ function useYourTurn({ table, onAct, settings }: Pick<TableScreenProps, 'table' 
       send({ kind: 'play', action: { type: 'pass' } })
     },
     hint() {
+      if (puzzle) return puzzle.onHint(hand.pick)
       if (hints.plays.length === 0) return
       hand.pick(hints.plays[hintIndex % hints.plays.length].cards.map((card) => card.id))
       setHintIndex(hintIndex + 1)
@@ -111,19 +136,31 @@ function answer(turn: YourTurn, game: GameState, accept: boolean) {
   else turn.pass()
 }
 
-function OpenHand({ game, name }: { game: GameState; name: (seat: Seat) => string }) {
+/** The landlord's seat when the house rule has them play with their cards showing. */
+function openLandlord({ bid, rules, phase }: GameState): Seat[] {
+  const open = rules.mingPai && bid.landlord !== null && bid.landlord !== HUMAN && phase === 'play'
+  return open ? [bid.landlord!] : []
+}
+
+function OpenHand({ cards, name }: { cards: Card[]; name: string }) {
   const { table, card } = useCopy()
-  const landlord = game.bid.landlord
-  const open = game.rules.mingPai && landlord !== null && landlord !== HUMAN && game.phase === 'play'
-  if (!open) return null
-  const cards = game.hands[landlord]
   return (
-    <div
-      role="img"
-      aria-label={`${table.openHand(name(landlord))}: ${cards.map(card).join(', ')}`}
-      className={`flex px-4 pt-2 ${landlord === RIGHT ? 'justify-end' : ''}`}
-    >
+    <div role="img" aria-label={`${table.openHand(name)}: ${cards.map(card).join(', ')}`} className="flex min-w-0">
       <CardRow cards={cards} size="xs" />
+    </div>
+  )
+}
+
+/** Hands lying face up, each on its owner's side of the table. */
+function OpenHands({ game, seats, name }: { game: GameState; seats: Seat[]; name: SeatText['name'] }) {
+  if (seats.length === 0) return null
+  return (
+    <div className="relative z-10 grid grid-cols-2 gap-4 px-3 pt-2 sm:px-6">
+      {seats.map((seat) => (
+        <div key={seat} className={`flex min-w-0 ${seat === RIGHT ? 'col-start-2 justify-end' : ''}`}>
+          <OpenHand cards={game.hands[seat]} name={name(seat)} />
+        </div>
+      ))}
     </div>
   )
 }
@@ -151,12 +188,20 @@ function Stage({ game, emote, isAway, name, score, notice }: SeatText & Pick<Tab
   )
 }
 
-function Prompt({ game, turn, name, clock }: { game: GameState; turn: YourTurn; name: SeatText['name']; clock: ReactNode }) {
+interface PromptProps {
+  game: GameState
+  turn: YourTurn
+  name: SeatText['name']
+  clock: ReactNode
+  note: string | null
+}
+
+function Prompt({ game, turn, name, clock, note }: PromptProps) {
   const copy = useCopy()
   const problem = problemWith(game, turn.hand.pickedCards, copy)
   return (
     <p className={`min-h-6 px-4 ${problem ? '' : 'max-sm:cramped:group-has-data-tip/table:sr-only'} text-center text-small ${problem ? 'font-medium text-accent-text' : 'text-text-muted'}`}>
-      {problem ?? promptFor(game, turn.hints, name, copy)}
+      {problem ?? note ?? promptFor(game, turn.hints, name, copy)}
       {clock}
     </p>
   )
@@ -185,24 +230,53 @@ function describeEvent({ event }: Table, name: SeatText['name'], copy: Copy): st
   return event.redealt ? `${said}. ${copy.redealt}` : said
 }
 
-function You({ game, name, score }: SeatText & { game: GameState }) {
+/** The village outside and the round table everyone sits at. */
+function Setting({ stake }: { stake: number }) {
   return (
-    <div className="flex items-baseline gap-2 max-sm:row-start-2">
-      <span className="font-display text-body font-bold">{name(HUMAN)}</span>
-      <RoleTag game={game} seat={HUMAN} />
-      <Points score={score(HUMAN)} />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <NightVillage className="absolute top-0 left-0 h-[44dvh] w-full portrait-phone:-left-[140vw] portrait-phone:h-[36dvh] portrait-phone:w-[240vw] portrait-phone:cramped:left-0 short:h-[60dvh]" />
+      <DriftingCloud className="absolute top-[9dvh] left-[31%] w-28 opacity-80 portrait-phone:hidden" />
+      <div className="table-top">
+        <div className="cloth-print absolute inset-0" />
+      </div>
+      <div className="table-rim" />
+      <StakeLanterns stake={stake} className="absolute inset-x-0 top-[9dvh] h-24 portrait-phone:hidden short:hidden" />
     </div>
   )
 }
 
+function You({ game, name, score, emote }: SeatText & { game: GameState; emote: Emote | null }) {
+  return (
+    <div className="flex items-center gap-2 max-sm:row-start-2 sm:gap-3">
+      <Portrait game={game} seat={HUMAN} emote={emote} className="size-10 sm:size-16 short:size-10" />
+      <div className="flex flex-wrap items-baseline gap-x-2 sm:flex-col short:flex-row">
+      <span className="font-display text-body font-bold">{name(HUMAN)}</span>
+      <RoleTag game={game} seat={HUMAN} />
+      <Points score={score(HUMAN)} />
+      </div>
+    </div>
+  )
+}
+
+const shouldPassForYou = ({ autoPass }: Settings, { guided }: Table, { canPass, hints }: YourTurn) =>
+  autoPass && !guided && canPass && hints.plays.length === 0
+
+/** What a puzzle changes about the table. An ordinary hand keeps its counter and its tips. */
+const puzzleParts = (puzzle: PuzzleView | undefined, game: GameState) =>
+  puzzle
+    ? { openSeats: puzzle.openSeats, note: puzzle.note, isPuzzle: true }
+    : { openSeats: openLandlord(game), note: null, isPuzzle: false }
+
 export function TableScreen(props: TableScreenProps) {
-  const { table, settings, nameOf, isAway, emote, clock, children, onSettings, onAct, onTakeBack, onEmote, onLeave, onOpen } = props
+  const { table, settings, nameOf, isAway, emote, clock, puzzle, children, onSettings, onAct, onTakeBack, onEmote, onLeave, onOpen } = props
   const copy = useCopy()
   const { game, event } = table
-  const turn = useYourTurn({ table, onAct, settings })
+  const turn = useYourTurn({ table, onAct, settings, puzzle })
   const { hand } = turn
+  const shaken = useShake(game, event)
   const advice = useCoach(table, hand.pick)
-  useAutoPass(settings.autoPass && !table.guided && turn.canPass && turn.hints.plays.length === 0, turn.pass)
+  useAutoPass(shouldPassForYou(settings, table, turn), turn.pass)
+  const { openSeats, note, isPuzzle } = puzzleParts(puzzle, game)
 
   const seatText: SeatText = {
     name: nameOf,
@@ -232,31 +306,32 @@ export function TableScreen(props: TableScreenProps) {
 
   return (
     <main
+      ref={shaken}
       data-cloth={settings.cloth}
-      className="group/table cloth relative grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+      className="group/table cloth night-sky relative grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
     >
       <h1 className="sr-only">{copy.title}</h1>
       <Announcer text={describeEvent(table, seatText.name, copy)} />
-      <div className="cloth-print pointer-events-none absolute inset-0" aria-hidden="true" />
+      <Setting stake={game.multiplier} />
 
       <div inert={game.phase === 'over'}>
         <TopBar
           game={game}
-          showCounter={settings.showCounter}
+          showCounter={settings.showCounter && !isPuzzle}
           onLeave={onLeave}
           onRules={() => onOpen('rules')}
           onSettings={() => onOpen('settings')}
         />
-        <OpenHand game={game} name={seatText.name} />
+        <OpenHands game={game} seats={openSeats} name={seatText.name} />
       </div>
 
       <LayoutGroup>
         <Stage game={game} emote={emote} isAway={isAway} notice={event?.redealt ? copy.redealt : null} {...seatText} />
         <div inert={game.phase === 'over'} className="relative z-10 pb-2 sm:pb-4 short:pb-1">
-          <Lesson advice={advice} game={game} tipsOn={settings.tips && !table.guided} />
-          <Prompt game={game} turn={turn} name={seatText.name} clock={clock} />
+          <Lesson advice={advice} game={game} tipsOn={settings.tips && !table.guided && !isPuzzle} />
+          <Prompt game={game} turn={turn} name={seatText.name} clock={clock} note={note} />
           <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 pt-2 sm:grid-cols-[1fr_auto_1fr] sm:px-6 short:pt-1">
-            <You game={game} {...seatText} />
+            <You game={game} emote={emote} {...seatText} />
             <Controls
               game={game}
               yourTurn={game.turn === HUMAN && game.phase !== 'over'}
@@ -280,12 +355,12 @@ export function TableScreen(props: TableScreenProps) {
           </div>
           <div className="relative">
             <EmoteBubble emote={emote} seat={HUMAN} />
-            <Hand hand={hand} yourTurn={game.turn === HUMAN} dragSelect={settings.dragSelect} />
+            <Hand hand={hand} yourTurn={game.turn === HUMAN} dragSelect={settings.dragSelect} onTap={turn.tap} />
           </div>
         </div>
       </LayoutGroup>
 
-      <Moment event={event} />
+      <Spectacle game={game} event={event} />
       {game.phase === 'over' && children}
     </main>
   )

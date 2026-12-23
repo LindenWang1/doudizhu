@@ -77,9 +77,11 @@ interface HandProps {
   hand: HandState
   yourTurn: boolean
   dragSelect: boolean
+  /** Tapping a card, which may lift the whole play it belongs to. */
+  onTap: (id: number) => void
 }
 
-export function Hand({ hand, yourTurn, dragSelect }: HandProps) {
+export function Hand({ hand, yourTurn, dragSelect, onTap }: HandProps) {
   const { table, card: cardName } = useCopy()
   const narrow = useMediaQuery(NARROW)
   const [focusedId, setFocusedId] = useState<number | null>(null)
@@ -100,7 +102,7 @@ export function Hand({ hand, yourTurn, dragSelect }: HandProps) {
 
   function toggle(id: number, fromPointer: boolean) {
     if (fromPointer && swept.current) return
-    hand.toggle(id)
+    onTap(id)
   }
 
   function moveFocus(event: KeyboardEvent) {
@@ -142,8 +144,9 @@ export function Hand({ hand, yourTurn, dragSelect }: HandProps) {
                 <PlayingCard
                   card={card}
                   size="hand"
+                  covered={index < row.length - 1}
                   className={`transition-[translate,box-shadow] duration-150 ease-out group-focus-visible/card:outline-3 group-focus-visible/card:-outline-offset-4 group-focus-visible/card:outline-card-ink ${
-                    hand.picked.has(card.id) ? '-translate-y-4 shadow-card-lifted' : 'shadow-card'
+                    hand.picked.has(card.id) ? '-translate-y-4 shadow-card-lifted' : 'shadow-card can-hover:group-hover/card:-translate-y-1.5'
                   }`}
                 />
               </motion.span>

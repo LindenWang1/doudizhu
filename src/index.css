@@ -6,6 +6,7 @@
 
 @custom-variant short (@media (max-height: 520px));
 @custom-variant cramped (@media (max-height: 700px));
+@custom-variant can-hover (@media (hover: hover) and (pointer: fine));
 @custom-variant portrait-phone (@media (max-width: 639px) and (min-height: 521px));
 
 :root {
@@ -33,6 +34,15 @@
   --vermilion-500: oklch(0.6 0.19 30);
   --vermilion-600: oklch(0.53 0.19 29);
   --ink-900: oklch(0.21 0.03 255);
+
+  --night-sky: oklch(0.21 0.055 262);
+  --night-glow: oklch(0.37 0.075 250);
+  --night-far: oklch(0.34 0.062 252);
+  --night-mid: oklch(0.27 0.052 254);
+  --night-near: oklch(0.2 0.042 256);
+  --night-wall: oklch(0.25 0.035 258);
+  --night-roof: oklch(0.13 0.028 258);
+  --night-cloud: oklch(0.44 0.065 250);
 }
 
 @theme {
@@ -149,8 +159,7 @@
     inset: 0;
     z-index: 60;
     pointer-events: none;
-    opacity: 0.05;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-image: url("./ui/art/grain.png");
   }
 
   /* Resist-dyed cloth. The dye colour is the only thing a tablecloth choice changes. */
@@ -158,9 +167,6 @@
     --dye-light: var(--indigo-700);
     --dye: var(--indigo-800);
     --dye-deep: var(--indigo-950);
-    background:
-      radial-gradient(ellipse 75% 60% at 50% 42%, var(--dye-light) 0%, transparent 75%),
-      radial-gradient(ellipse 130% 100% at 50% 45%, var(--dye) 0%, var(--dye-deep) 85%);
   }
 
   .cloth[data-cloth="tea"] {
@@ -185,6 +191,115 @@
       radial-gradient(ellipse 60% 26% at 50% 88%, oklch(0.5 0.09 75 / 0.3) 0%, transparent 70%),
       radial-gradient(ellipse 80% 60% at 50% 30%, var(--indigo-850) 0%, transparent 72%),
       var(--color-page);
+  }
+
+  .night-sky {
+    background:
+      radial-gradient(ellipse 60% 70% at 71% 28%, var(--night-glow) 0%, transparent 70%),
+      linear-gradient(var(--night-sky), var(--indigo-800) 70%, var(--night-near));
+  }
+
+  /* A round table seen from your chair, far wider than the screen so only its near curve shows. */
+  .table-top,
+  .table-rim {
+    position: absolute;
+    top: 13dvh;
+    left: 50%;
+    width: max(185vw, 46rem);
+    height: 230dvh;
+    translate: -50% 0;
+    border-radius: 50%;
+  }
+
+  .table-top {
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 44% 26% at 50% 17%, var(--dye-light) 0%, transparent 100%),
+      radial-gradient(ellipse 62% 48% at 50% 17%, var(--dye) 0%, var(--dye-deep) 100%);
+  }
+
+  .table-rim {
+    box-shadow:
+      0 0 0 9px oklch(0.33 0.07 48),
+      0 0 0 11px oklch(0.56 0.1 62),
+      0 0 0 13px oklch(0.2 0.045 42),
+      0 -10px 50px 14px oklch(0 0 0 / 0.55),
+      inset 0 10px 26px oklch(0 0 0 / 0.45);
+  }
+
+  .table-rim::after {
+    content: "";
+    position: absolute;
+    inset: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px oklch(0.95 0.02 86 / 0.16);
+  }
+
+  @media (max-width: 639px) and (min-height: 521px) {
+    .table-top,
+    .table-rim {
+      top: 21dvh;
+      height: 170dvh;
+      width: 165vw;
+    }
+  }
+
+  @media (max-height: 520px) {
+    .table-top,
+    .table-rim {
+      top: 17dvh;
+    }
+  }
+
+  .lantern {
+    --lantern-body: oklch(0.3 0.075 25);
+    --lantern-rib: oklch(0.2 0.05 25);
+    --lantern-tassel: oklch(0.36 0.08 28);
+  }
+
+  .lantern[data-lit="true"] {
+    --lantern-body: oklch(0.62 0.21 31);
+    --lantern-rib: oklch(0.8 0.15 65);
+    --lantern-tassel: var(--vermilion-500);
+  }
+
+  .lantern-paper {
+    fill: var(--lantern-body);
+    transition: fill 500ms ease-out;
+  }
+
+  .lantern-glow {
+    fill: var(--wheat-400);
+    opacity: 0;
+    filter: blur(14px);
+    transition: opacity 500ms ease-out;
+  }
+
+  .lantern[data-lit="true"] .lantern-glow {
+    opacity: 0.5;
+  }
+
+  .lantern-hook {
+    transform-origin: 50% 0;
+    animation: lantern-sway 6s ease-in-out infinite;
+  }
+
+  .cloud-drift {
+    animation: cloud-drift 60s ease-in-out infinite;
+  }
+
+  .papercut-blink {
+    transform-origin: 0 0;
+    animation: papercut-blink 5.2s linear infinite;
+  }
+
+  .blast-light {
+    background: radial-gradient(circle at 50% 36%, oklch(0.93 0.11 85 / 0.9) 0%, oklch(0.7 0.2 40 / 0.45) 34%, transparent 70%);
+  }
+
+  .rocket-trail {
+    background: linear-gradient(oklch(0.98 0.05 90), var(--wheat-400) 30%, transparent);
+    box-shadow: 0 0 40px 8px var(--vermilion-500);
   }
 
   .card-back-print {
@@ -253,7 +368,7 @@
     animation: wheat-sway 7s ease-in-out infinite;
   }
 
-  .still .wheat-sway {
+  .still :is(.wheat-sway, .lantern-hook, .cloud-drift, .papercut-blink) {
     animation: none;
   }
 }
@@ -268,8 +383,35 @@
   }
 }
 
+@keyframes lantern-sway {
+  0%,
+  100% {
+    transform: rotate(-2.4deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+@keyframes cloud-drift {
+  50% {
+    transform: translateX(90px);
+  }
+}
+
+@keyframes papercut-blink {
+  0%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+  97.5% {
+    transform: scaleY(0.12);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .wheat-sway {
+  :is(.wheat-sway, .lantern-hook, .cloud-drift, .papercut-blink) {
     animation: none;
   }
 }

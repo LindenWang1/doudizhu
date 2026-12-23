@@ -34,8 +34,10 @@ No level looks at cards it shouldn't see. Try a matchup with `npm run arena -- n
 ## What's in It
 
 - A first hand that teaches the game as you play it, with every turn explained.
+- 24 endgame puzzles with every card face up. Each has exactly one winning first play, and the tests prove it.
+- A papercut village at night, characters who react to the play, and a lantern that lights each time the stake doubles.
 - Hints, take backs, a card counter and tips that appear as you need them.
-- Pick cards by tapping, dragging across them or from the keyboard, and group them as you like.
+- One tap lifts a whole answer to the play on the table. You can also pick cards by tapping them one by one, dragging across them or from the keyboard, and group them as you like.
 - A daily deal that is the same for everyone. Your first try counts, and leaving doesn't get you another.
 - Deal numbers, so a friend can play the same cards.
 - Add `?lang=zh` or `?lang=en` to the address to choose the language in a link.
@@ -81,14 +83,15 @@ npm run rooms   # in a second terminal, only for online rooms
 | `npm run build` | Checks types and builds to `dist` |
 | `npm run rooms:check` | Plays a hand on a running room server and tries to cheat |
 | `npm run arena -- hard normal 20` | Plays two computer levels against each other |
+| `npm run endgames -- 7 6 3 50` | Looks for new puzzles: your cards, each farmer's cards, how deep, how many seconds |
 
 ## Layout
 
 | Folder | What's there |
 | --- | --- |
 | `src/engine` | The rules, with no interface code. The website uses a copy of it. |
-| `src/ai` | The three computer levels and hints |
-| `src/game` | The table's state, settings, history, daily deal and sound |
+| `src/ai` | The three computer levels, hints and the endgame solver |
+| `src/game` | The table's state, settings, history, daily deal, puzzles and sound |
 | `src/online` | Room rules, messages and the connection to a room |
 | `server` | The Cloudflare Worker that runs the rooms |
 | `src/ui` | Screens, cards and artwork |

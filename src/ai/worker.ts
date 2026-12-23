@@ -1,18 +1,6 @@
-import type { Difficulty, SeatIntent, SeatView } from '../engine'
-import { chooseIntent } from './players'
-
-export interface ThinkRequest {
-  id: number
-  view: SeatView
-  difficulty: Difficulty
-}
-
-export interface ThinkReply {
-  id: number
-  intent: SeatIntent
-}
+import { answerRequest, type ThinkReply, type ThinkRequest } from './answers'
 
 self.onmessage = ({ data }: MessageEvent<ThinkRequest>) => {
-  const reply: ThinkReply = { id: data.id, intent: chooseIntent(data.view, data.difficulty) }
+  const reply: ThinkReply = { id: data.id, answer: answerRequest(data) }
   self.postMessage(reply)
 }

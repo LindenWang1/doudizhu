@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "arena": "node scripts/arena.ts",
+    "endgames": "node scripts/find-endgames.ts",
     "rooms": "wrangler dev",
     "rooms:check": "node scripts/check-rooms.ts",
     "rooms:deploy": "wrangler deploy",

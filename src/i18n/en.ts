@@ -88,6 +88,8 @@ export const en = {
     dailyUnderway: 'You’re partway through. Pick up where you left off.',
     name: 'Dou Di Zhu, or Fight the Landlord',
     friends: 'Play with friends',
+    endgames: 'Endgame puzzles',
+    endgamesNote: 'Every card is face up. Find the play that wins.',
   },
   levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' } satisfies Record<Difficulty, string>,
   levelNotes: {
@@ -167,7 +169,7 @@ export const en = {
       : `${name}: ${ACTIONS[action.type]}`,
   card: cardName,
   comboNoArticle: (combo: Combo) => COMBOS[combo.kind].replace(/^(an?|the) /, ''),
-  moments: { bomb: 'Bomb', rocket: 'Rocket' },
+  moments: { bomb: 'Bomb', rocket: 'Rocket', plane: 'Airplane', spring: 'Spring' },
 
   result: {
     won: 'You won',
@@ -187,6 +189,22 @@ export const en = {
     same: 'Play these cards again',
     share: 'Copy your result',
     shared: 'Copied',
+  },
+
+  endgames: {
+    title: 'Endgame puzzles',
+    pitch: 'You’re the landlord with a few cards left, and everyone’s hand is face up. One first play wins every time. The farmers won’t make a mistake, so you can’t either.',
+    progress: (solved: number, all: number) => `${solved} of ${all} solved`,
+    open: (number: number, solved: boolean) => (solved ? `Puzzle ${number}, solved` : `Puzzle ${number}`),
+    passNow: 'Passing is the right move here.',
+    tooLate: 'The farmers can stop you from here. Take back a turn and try another way.',
+    solved: 'Solved',
+    missed: 'Not this time',
+    solvedNote: 'You found the one way through.',
+    missedNote: 'A farmer got out first. There is a way to win this one.',
+    next: 'Next puzzle',
+    again: 'Try it again',
+    all: 'All puzzles',
   },
 
   online: {
@@ -271,6 +289,7 @@ export const en = {
     reducedMotion: 'Less movement',
     highContrast: 'Stronger contrast',
     showCounter: 'Show unseen cards',
+    smartPick: 'Tap one card to lift the whole answer',
     dragSelect: 'Drag to pick several cards',
     tips: 'Show tips as I play',
     shortcuts: 'Keyboard shortcuts',

@@ -16,9 +16,10 @@ import { PracticeTable } from './ui/table/PracticeTable'
 import { forgetSeenTips } from './ui/table/Tip'
 
 const OnlineScreen = lazy(async () => ({ default: (await import('./ui/online/OnlineScreen')).OnlineScreen }))
+const EndgameScreen = lazy(async () => ({ default: (await import('./ui/endgames/EndgameScreen')).EndgameScreen }))
 const OpenPanel = lazy(async () => ({ default: (await import('./ui/panels/OpenPanel')).OpenPanel }))
 
-type Screen = 'home' | 'practice' | 'online'
+type Screen = 'home' | 'practice' | 'online' | 'endgames'
 
 const invited = () => HAS_ROOMS && codeInAddress() !== null
 
@@ -50,6 +51,25 @@ function useSettings() {
 
 const rootClass = ({ highContrast, reducedMotion }: Settings) =>
   `grain ${highContrast ? 'high-contrast' : ''} ${reducedMotion ? 'still' : ''}`
+
+interface AwayScreenProps {
+  screen: Screen
+  invites: number
+  settings: Settings
+  onSettings: (patch: Partial<Settings>) => void
+  onHome: () => void
+  onOpen: (panel: Panel) => void
+}
+
+/** Rooms and puzzles, which bring their own table and load when someone first goes there. */
+function AwayScreen({ screen, invites, ...rest }: AwayScreenProps) {
+  if (screen !== 'online' && screen !== 'endgames') return null
+  return (
+    <Suspense fallback={<div className="night-sky min-h-dvh" />}>
+      {screen === 'online' ? <OnlineScreen key={invites} {...rest} /> : <EndgameScreen {...rest} />}
+    </Suspense>
+  )
+}
 
 export function App() {
   const [settings, patch] = useSettings()
@@ -98,17 +118,7 @@ export function App() {
               onOpen={setPanel}
             />
           )}
-          {screen === 'online' && (
-            <Suspense fallback={<div className="night min-h-dvh" />}>
-              <OnlineScreen
-                key={invites}
-                settings={settings}
-                onSettings={patch}
-                onHome={() => setScreen('home')}
-                onOpen={setPanel}
-              />
-            </Suspense>
-          )}
+          <AwayScreen screen={screen} invites={invites} settings={settings} onSettings={patch} onHome={() => setScreen('home')} onOpen={setPanel} />
           {screen === 'home' && (
             <HomeScreen
               lang={settings.lang}
@@ -123,6 +133,7 @@ export function App() {
               onResume={() => sitDown({ type: 'resume' })}
               onGuided={playGuided}
               onFriends={HAS_ROOMS ? () => setScreen('online') : undefined}
+              onEndgames={() => setScreen('endgames')}
               onDaily={() => sitDown({ type: 'deal_daily', dateKey: today })}
               onOpen={setPanel}
             />

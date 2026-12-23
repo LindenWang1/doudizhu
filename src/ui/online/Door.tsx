@@ -5,7 +5,7 @@ import { openRoom } from '../../online/roomConnection'
 import { codeFrom } from '../../online/roomLink'
 import { Button } from '../kit/Button'
 import { Field } from '../kit/Field'
-import { RoomShell } from './RoomShell'
+import { EveningPage } from '../EveningPage'
 
 interface DoorProps {
   /** The room someone invited you to, if you came by a link. */
@@ -69,7 +69,7 @@ export function Door({ invitedTo, name, onName, refusal, onEnter, onBack }: Door
   }
 
   return (
-    <RoomShell onBack={onBack}>
+    <EveningPage onBack={onBack}>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,26rem)] lg:items-center lg:gap-16 lg:pt-10 short:grid-cols-2 short:gap-6">
         <div>
           <h1 className="text-title font-extrabold">{online.title}</h1>
@@ -131,6 +131,6 @@ export function Door({ invitedTo, name, onName, refusal, onEnter, onBack }: Door
           )}
         </div>
       </div>
-    </RoomShell>
+    </EveningPage>
   )
 }

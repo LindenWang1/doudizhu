@@ -8,7 +8,7 @@ import { useRoom } from '../../online/useRoom'
 import { Door } from './Door'
 import { Lobby } from './Lobby'
 import { OnlineTable } from './OnlineTable'
-import { RoomShell } from './RoomShell'
+import { EveningPage } from '../EveningPage'
 
 interface OnlineScreenProps {
   settings: Settings
@@ -63,11 +63,11 @@ function InRoom({ code, name, settings, onSettings, onOpen, onLeave, onRefused }
     <>
       {(room || link !== 'stuck') && <LostLine link={link} />}
       {!room && (
-        <RoomShell onBack={leave}>
+        <EveningPage onBack={leave}>
           <p role="status" className="text-lead text-text-muted">
             {link === 'stuck' ? online.stuck : online.connecting}
           </p>
-        </RoomShell>
+        </EveningPage>
       )}
       {room && !room.view.game && <Lobby view={room.view} send={send} onLeave={leave} />}
       {room?.view.game && (

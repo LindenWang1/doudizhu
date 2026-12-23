@@ -1,12 +1,12 @@
 import { HandsClappingIcon, SmileyAngryIcon, SmileyIcon, SmileySadIcon, ThumbsUpIcon, type Icon } from '@phosphor-icons/react'
 import { AnimatePresence, motion } from 'motion/react'
-import { isBomb, type GameState, type Seat, type SeatAction } from '../../engine'
-import { HUMAN, type TableEvent } from '../../game/table'
+import type { Card, GameState, Seat, SeatAction } from '../../engine'
+import { HUMAN } from '../../game/table'
+import { moodOf, type Mood } from '../../game/moods'
 import type { EmoteId } from '../../game/emotes'
 import { useCopy } from '../../i18n'
-import { Papercut } from '../art/Papercut'
-import { StampMark } from '../art/StampMark'
-import { CardBack, CardRow, overlapFor, PlayingCard } from '../cards/PlayingCard'
+import { Papercut, type Figure, type Role } from '../art/Papercut'
+import { CardBack, overlapFor, PlayingCard } from '../cards/PlayingCard'
 import { MOVE } from './motion'
 import { LEFT, RIGHT } from './seatNames'
 
@@ -65,7 +65,7 @@ export function Points({ score }: { score: string }) {
   )
 }
 
-export const FIGURES = { [RIGHT]: 'ox', [LEFT]: 'hare' } as const
+export const FIGURES: Record<Seat, Figure> = { [HUMAN]: 'tiger', [RIGHT]: 'ox', [LEFT]: 'hare' }
 
 interface OpponentProps {
   game: GameState
@@ -77,26 +77,40 @@ interface OpponentProps {
   className?: string
 }
 
-function Portrait({ game, seat }: Pick<OpponentProps, 'game' | 'seat'>) {
+const roleOf = ({ phase, bid }: GameState, seat: Seat): Role | null => {
+  if (phase === 'call' || phase === 'grab') return null
+  return bid.landlord === seat ? 'landlord' : 'farmer'
+}
+
+/** How the head moves as a mood takes hold. */
+const GESTURES: Record<Mood, { rotate?: number[]; y?: number[]; x?: number[] }> = {
+  calm: {},
+  happy: { y: [0, -7, 0, -4, 0], rotate: [0, -4, 3, 0] },
+  worried: { x: [0, -3, 3, -2, 0], y: [0, 2, 0] },
+  angry: { rotate: [0, -7, 7, -5, 4, 0] },
+  sad: { rotate: [0, 7], y: [0, 3] },
+}
+
+interface PortraitProps {
+  game: GameState
+  seat: Seat
+  emote: Emote | null
+  className: string
+}
+
+/** A face at the table. It wears its side's hat, lights up on its turn and reacts to what happens. */
+export function Portrait({ game, seat, emote, className }: PortraitProps) {
   const thinking = game.turn === seat && game.phase !== 'over'
-  const isLandlord = game.phase !== 'call' && game.phase !== 'grab' && game.bid.landlord === seat
+  const mood = moodOf(game, seat, emote?.seat === seat ? emote.id : null)
   return (
-    <span className="relative row-span-2 block">
+    <motion.span key={mood} initial={false} animate={GESTURES[mood]} transition={{ duration: 0.6, ease: 'easeOut' }} className="block shrink-0">
       <Papercut
         figure={FIGURES[seat]}
-        className={`size-14 transition-[box-shadow] duration-200 max-[23rem]:size-12 sm:size-22 short:size-13 ${thinking ? 'shadow-landlord' : 'shadow-card'}`}
+        mood={mood}
+        role={roleOf(game, seat)}
+        className={`transition-[box-shadow] duration-200 ${thinking ? 'shadow-landlord' : 'shadow-card'} ${className}`}
       />
-      {isLandlord && (
-        <motion.span
-          initial={{ opacity: 0, scale: 1.6, rotate: -20 }}
-          animate={{ opacity: 1, scale: 1, rotate: -8 }}
-          transition={MOVE}
-          className="absolute -right-2 -bottom-1 block max-sm:right-auto max-sm:-left-2 short:right-auto short:-left-2"
-        >
-          <StampMark size={34} />
-        </motion.span>
-      )}
-    </span>
+    </motion.span>
   )
 }
 
@@ -109,7 +123,9 @@ export function Opponent({ game, seat, name, score, emote, away, className = '' 
   return (
     <section aria-label={name} className={`relative grid shrink-0 grid-cols-[auto_auto] content-start items-center justify-start gap-x-3 max-[23rem]:gap-x-2 sm:flex sm:w-36 sm:flex-col sm:justify-center sm:gap-2 sm:self-center sm:text-center short:grid short:w-auto short:justify-start short:gap-x-3 short:gap-y-0 short:self-start short:text-left ${className}`}>
       <EmoteBubble emote={emote} seat={seat} />
-      <Portrait game={game} seat={seat} />
+      <span className="row-span-2 block">
+        <Portrait game={game} seat={seat} emote={emote} className="size-14 max-[23rem]:size-12 sm:size-24 short:size-13" />
+      </span>
       <span className="flex min-w-0 flex-col">
         <span className="max-w-24 truncate font-display max-[23rem]:max-w-20 text-body font-bold sm:max-w-36" title={name}>
           {name}
@@ -142,13 +158,32 @@ const THROWN: Record<Seat, { x: number; y: number; rotate: number }> = {
   [LEFT]: { x: -220, y: -20, rotate: -1.5 },
 }
 
-function PlayedCards({ action, seat }: { action: Extract<SeatAction, { type: 'play' }>; seat: Seat }) {
-  if (seat !== HUMAN) return <CardRow cards={action.combo.cards} size="trick" />
+/** Cards from across the table slide out from under each other as they land. */
+function LandingCards({ cards }: { cards: Card[] }) {
   return (
     <span className="flex max-w-full min-w-0">
-      {action.combo.cards.map((card) => (
+      {cards.map((card, index) => (
+        <motion.span
+          key={card.id}
+          initial={{ x: index * -14, y: -10, rotate: -5 }}
+          animate={{ x: 0, y: 0, rotate: 0 }}
+          transition={{ ...MOVE, delay: Math.min(index * 0.03, 0.3) }}
+          className={overlapFor('trick')}
+        >
+          <PlayingCard card={card} size="trick" covered={index < cards.length - 1} />
+        </motion.span>
+      ))}
+    </span>
+  )
+}
+
+function PlayedCards({ action, seat }: { action: Extract<SeatAction, { type: 'play' }>; seat: Seat }) {
+  if (seat !== HUMAN) return <LandingCards cards={action.combo.cards} />
+  return (
+    <span className="flex max-w-full min-w-0">
+      {action.combo.cards.map((card, index, { length }) => (
         <motion.span key={card.id} layoutId={`card-${card.id}`} transition={MOVE} className={overlapFor('trick')}>
-          <PlayingCard card={card} size="trick" />
+          <PlayingCard card={card} size="trick" covered={index < length - 1} />
         </motion.span>
       ))}
     </span>
@@ -227,33 +262,6 @@ export function Trick({ game, notice, className }: { game: GameState; notice: st
           </p>
         )}
       </div>
-    </div>
-  )
-}
-
-/** Brushed across the cloth when a bomb or the rocket lands. */
-export function Moment({ event }: { event: TableEvent | null }) {
-  const { moments } = useCopy()
-  const action = event?.action
-  if (action?.type !== 'play' || !isBomb(action.combo)) return null
-  const rocket = action.combo.kind === 'rocket'
-  return (
-    <div key={event!.id} aria-hidden="true" className="pointer-events-none absolute inset-0 z-30 grid place-items-center overflow-hidden pb-[34dvh]">
-      <motion.span
-        initial={{ opacity: 0.9, scale: 0.2 }}
-        animate={{ opacity: 0, scale: rocket ? 3.4 : 2.4 }}
-        transition={{ duration: 0.9, ease: [0.2, 0, 0, 1] }}
-        className="absolute inset-0 m-auto size-72 rounded-full shadow-[0_0_0_14px_var(--wheat-400),0_0_90px_20px_var(--vermilion-500)]"
-      />
-      <motion.span
-        initial={{ opacity: 0, scale: 1.7, rotate: -10 }}
-        animate={{ opacity: [0, 1, 1, 0], scale: [1.7, 1, 1, 1.04], rotate: -6 }}
-        transition={{ duration: 1.5, times: [0, 0.14, 0.75, 1], ease: 'easeOut' }}
-        className="flex flex-col items-center text-wheat [text-shadow:0_6px_30px_oklch(0_0_0/0.7)]"
-      >
-        <span className="font-brush text-display leading-none">{rocket ? '火箭' : '炸弹'}</span>
-        <span className="font-display text-heading font-bold">{moments[rocket ? 'rocket' : 'bomb']}</span>
-      </motion.span>
     </div>
   )
 }

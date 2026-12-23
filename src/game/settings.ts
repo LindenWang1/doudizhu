@@ -22,6 +22,8 @@ export interface Settings {
   tips: boolean
   shortcuts: boolean
   dragSelect: boolean
+  /** One tap lifts the whole answer to the play on the table. */
+  smartPick: boolean
   highContrast: boolean
   reducedMotion: boolean
   takeBacks: boolean
@@ -49,6 +51,7 @@ export function defaultSettings(lang: Lang = browserLang()): Settings {
     tips: true,
     shortcuts: true,
     dragSelect: true,
+    smartPick: true,
     highContrast: false,
     reducedMotion: false,
     takeBacks: true,

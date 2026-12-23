@@ -25,9 +25,9 @@ export function forgetTable() {
 }
 
 /** The least time a computer player takes, so you can follow what happened. */
-const TURN_MS: Record<Pace, number> = { slow: 1700, normal: 950, fast: 420 }
+export const TURN_MS: Record<Pace, number> = { slow: 1700, normal: 950, fast: 420 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function useComputerTurns({ game, difficulty }: Table, dispatch: (action: TableAction) => void, pace: Pace, seated: boolean) {
   useEffect(() => {

@@ -81,6 +81,8 @@ export const zh: Copy = {
     dailyUnderway: '这局还没打完，接着打吧。',
     name: '斗地主',
     friends: '和朋友玩',
+    endgames: '残局挑战',
+    endgamesNote: '所有牌都亮着，找出必胜的那一手。',
   },
   levels: { easy: '简单', normal: '普通', hard: '困难' },
   levelNotes: {
@@ -165,7 +167,7 @@ export const zh: Copy = {
       : `${name}：${ACTIONS[action.type]}`,
   card: cardName,
   comboNoArticle: comboName,
-  moments: { bomb: '炸弹', rocket: '火箭' },
+  moments: { bomb: '炸弹', rocket: '火箭', plane: '飞机', spring: '春天' },
 
   result: {
     won: '你赢了',
@@ -185,6 +187,22 @@ export const zh: Copy = {
     same: '这副牌再来一次',
     share: '复制战绩',
     shared: '已复制',
+  },
+
+  endgames: {
+    title: '残局挑战',
+    pitch: '你是地主，手里只剩几张牌，三家的牌都亮着。第一手只有一种出法必胜。农民不会出错，你也不能出错。',
+    progress: (solved, all) => `已解开 ${solved} 局，共 ${all} 局`,
+    open: (number, solved) => (solved ? `第 ${number} 局，已解开` : `第 ${number} 局`),
+    passNow: '这一手应该不出。',
+    tooLate: '走到这一步，农民已经能拦住你了。悔一步，换个走法试试。',
+    solved: '解开了',
+    missed: '差一点',
+    solvedNote: '你找到了唯一的赢法。',
+    missedNote: '农民先出完了牌。这一局是有办法赢的。',
+    next: '下一局',
+    again: '再试一次',
+    all: '全部残局',
   },
 
   online: {
@@ -269,6 +287,7 @@ export const zh: Copy = {
     reducedMotion: '减少动画',
     highContrast: '加强对比度',
     showCounter: '显示记牌器',
+    smartPick: '点一张牌，自动提起整手',
     dragSelect: '滑动选牌',
     tips: '边玩边给提示',
     shortcuts: '键盘快捷键',

@@ -1,14 +1,12 @@
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
-import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { partnerOf, SEATS, type Difficulty, type GameState, type Seat } from '../../engine'
 import { HUMAN } from '../../game/table'
 import { useCopy, type Copy } from '../../i18n'
-import { StampMark } from '../art/StampMark'
 import { CardRow } from '../cards/PlayingCard'
 import { Button } from '../kit/Button'
 import { Choice } from '../kit/Choice'
-import { MOVE } from './motion'
+import { DeedPaper } from './DeedPaper'
 
 /** Everything that raised the stake, in the order it happened. */
 function stakeReasons(game: GameState, { result }: Copy): string[] {
@@ -100,62 +98,36 @@ export function ResultPanel({ game, nameOf, shareText, onNext, onLeave, onSame, 
   useEffect(() => next.current?.focus({ preventScroll: true }), [])
 
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center overflow-y-auto bg-page/45 p-4 short:p-2">
-      <motion.section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="result-title"
-        initial={{ opacity: 0, y: 24, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ ...MOVE, delay: 0.9 }}
-        className="theme-deed relative w-full max-w-md rounded-card p-6 shadow-panel sm:p-8 short:max-w-2xl short:p-4"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h2 id="result-title" className="text-title font-extrabold">
-              {won ? result.won : result.lost}
-            </h2>
-            <p className="mt-1 text-body text-text-muted">{summaryOf(game, nameOf, copy)}</p>
-          </div>
-          <motion.span
-            initial={{ opacity: 0, scale: 1.8, rotate: 14 }}
-            animate={{ opacity: 1, scale: 1, rotate: 7 }}
-            transition={{ ...MOVE, duration: 0.3, delay: 1.45 }}
-            className="block [--color-on-accent:var(--deed-100)]"
-          >
-            <StampMark characters={game.landlordWon ? '地主' : '农民'} size={84} className="text-stamp" />
-          </motion.span>
+    <DeedPaper title={won ? result.won : result.lost} summary={summaryOf(game, nameOf, copy)} stamp={game.landlordWon ? '地主' : '农民'}>
+      <ul className="mt-4 short:mt-1 short:grid short:grid-cols-3 short:gap-4">
+        {SEATS.map((seat) => (
+          <SeatRow key={seat} game={game} seat={seat} name={nameOf(seat)} />
+        ))}
+      </ul>
+      <p className="mt-3 text-small text-text-muted short:mt-0">
+        <span className="font-medium text-text">
+          {table.stake} {table.stakeTimes(game.multiplier)}
+        </span>
+        {stakeReasons(game, copy).map((reason) => `, ${reason}`)}
+      </p>
+      {level && (
+        <div className="mt-5 [--color-surface-hover:var(--deed-50)] short:hidden">
+          <Choice label={result.nextLevel} options={levelOptions(copy)} {...level} />
         </div>
-        <ul className="mt-4 short:mt-1 short:grid short:grid-cols-3 short:gap-4">
-          {SEATS.map((seat) => (
-            <SeatRow key={seat} game={game} seat={seat} name={nameOf(seat)} />
-          ))}
-        </ul>
-        <p className="mt-3 text-small text-text-muted short:mt-0">
-          <span className="font-medium text-text">
-            {table.stake} {table.stakeTimes(game.multiplier)}
-          </span>
-          {stakeReasons(game, copy).map((reason) => `, ${reason}`)}
+      )}
+      <div className="mt-5 flex flex-wrap gap-2 short:mt-2">
+        <Button ref={next} variant="primary" disabled={Boolean(waiting)} onClick={onNext}>
+          {result.again}
+        </Button>
+        {onSame && <Button onClick={onSame}>{result.same}</Button>}
+        {shareText && <ShareButton text={shareText} />}
+        <Button variant="ghost" onClick={onLeave}>
+          {actions.leave}
+        </Button>
+        <p role="status" className="self-center text-small text-text-muted">
+          {waiting}
         </p>
-        {level && (
-          <div className="mt-5 [--color-surface-hover:var(--deed-50)] short:hidden">
-            <Choice label={result.nextLevel} options={levelOptions(copy)} {...level} />
-          </div>
-        )}
-        <div className="mt-5 flex flex-wrap gap-2 short:mt-2">
-          <Button ref={next} variant="primary" disabled={Boolean(waiting)} onClick={onNext}>
-            {result.again}
-          </Button>
-          {onSame && <Button onClick={onSame}>{result.same}</Button>}
-          {shareText && <ShareButton text={shareText} />}
-          <Button variant="ghost" onClick={onLeave}>
-            {actions.leave}
-          </Button>
-          <p role="status" className="self-center text-small text-text-muted">
-            {waiting}
-          </p>
-        </div>
-      </motion.section>
-    </div>
+      </div>
+    </DeedPaper>
   )
 }

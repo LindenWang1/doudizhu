@@ -1,11 +1,11 @@
-import { BookOpenIcon, CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, TranslateIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { BookOpenIcon, CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, PuzzlePieceIcon, TranslateIcon, UsersThreeIcon, type Icon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import type { Card, Difficulty } from '../engine'
 import type { HistoryEntry } from '../game/history'
-import { COPY, useCopy, type Lang } from '../i18n'
+import { COPY, useCopy, type Copy, type Lang } from '../i18n'
 import { StampMark } from './art/StampMark'
-import { WheatField } from './art/WheatField'
 import { PlayingCard } from './cards/PlayingCard'
+import { EveningScene } from './EveningPage'
 import { Button } from './kit/Button'
 import { Choice } from './kit/Choice'
 import { MOVE } from './table/motion'
@@ -34,7 +34,7 @@ function CardFan() {
             transition={{ ...MOVE, duration: 0.8, delay: 0.15 }}
             className="absolute bottom-0 left-1/2 block origin-[50%_170%]"
           >
-            <PlayingCard card={card} size="hand" />
+            <PlayingCard card={card} size="hand" covered={index < FAN.length - 1} />
           </motion.span>
         )
       })}
@@ -57,38 +57,49 @@ interface HomeScreenProps {
   /** Missing when this copy of the game has no room server. */
   onFriends?: () => void
   onDaily: () => void
+  onEndgames: () => void
   onGuided: () => void
   onOpen: (panel: 'history' | 'settings' | 'rules') => void
 }
 
-function DailyCard({ daily, dailyUnderway, onDaily }: Pick<HomeScreenProps, 'daily' | 'dailyUnderway' | 'onDaily'>) {
-  const { home, signed } = useCopy()
-  const waiting = dailyUnderway ? home.dailyUnderway : home.dailyWaiting
+interface ActivityCardProps {
+  icon: Icon
+  title: string
+  note: string
+  onOpen: () => void
+}
+
+/** Something else to play, with a line on what it is. */
+function ActivityCard({ icon: Glyph, title, note, onOpen }: ActivityCardProps) {
   return (
     <button
       type="button"
-      onClick={onDaily}
-      className="flex w-full items-center gap-4 rounded-control bg-surface-raised px-4 py-3 text-left shadow-ring transition-[background-color,scale] duration-150 hover:bg-surface-hover active:scale-[0.98]"
+      onClick={onOpen}
+      className="flex w-full items-center gap-4 rounded-control bg-surface-raised px-4 py-3 text-left shadow-ring transition-[background-color,scale] duration-150 hover:bg-surface-hover active:scale-[0.98] short:py-1.5"
     >
-      <CalendarBlankIcon weight="duotone" className="shrink-0 text-heading text-accent-text" aria-hidden="true" />
+      <Glyph weight="duotone" className="shrink-0 text-heading text-accent-text" aria-hidden="true" />
       <span>
-        <span className="block text-body font-semibold">{home.daily}</span>
-        <span className="block text-small text-text-muted">
-          {daily ? home.dailyDone(signed(daily.humanScore)) : waiting}
-        </span>
+        <span className="block text-body font-semibold">{title}</span>
+        <span className="block text-small text-text-muted">{note}</span>
       </span>
     </button>
   )
 }
 
+function dailyNote({ daily, dailyUnderway }: Pick<HomeScreenProps, 'daily' | 'dailyUnderway'>, { home, signed }: Copy): string {
+  if (daily) return home.dailyDone(signed(daily.humanScore))
+  return dailyUnderway ? home.dailyUnderway : home.dailyWaiting
+}
+
 export function HomeScreen(props: HomeScreenProps) {
   const { lang, difficulty, canResume, daily, onLang, onDifficulty, onDeal, onResume, onFriends, onDaily, onOpen } = props
-  const { dailyUnderway, isNew, onGuided } = props
-  const { home, levels, levelNotes, actions, otherLanguage } = useCopy()
+  const { dailyUnderway, isNew, onGuided, onEndgames } = props
+  const copy = useCopy()
+  const { home, levels, levelNotes, actions, otherLanguage } = copy
   const otherLang: Lang = lang === 'en' ? 'zh' : 'en'
   return (
-    <main className="night relative flex min-h-dvh flex-col overflow-hidden">
-      <WheatField className="absolute inset-x-0 bottom-0 h-32 w-full opacity-60 sm:h-52 short:h-28" />
+    <main className="night-sky relative flex min-h-dvh flex-col overflow-x-clip">
+      <EveningScene />
       <nav className="relative z-10 flex flex-wrap items-center justify-end gap-1 p-3 sm:p-5 short:p-2">
         <Button variant="ghost" onClick={() => onOpen('rules')}>
           <BookOpenIcon className="text-lead max-sm:hidden" aria-hidden="true" />
@@ -107,8 +118,8 @@ export function HomeScreen(props: HomeScreenProps) {
         </Button>
       </nav>
 
-      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 max-sm:cramped:gap-5 px-5 pb-28 sm:px-8 lg:pb-48 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,24rem)] lg:gap-16 short:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] short:gap-6 short:pb-4">
-        <div className="flex flex-col items-center gap-6 lg:items-start short:items-start short:gap-3">
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 max-sm:cramped:gap-5 px-5 pb-28 sm:px-8 lg:pb-24 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,24rem)] lg:gap-16 short:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] short:gap-6 short:pb-4">
+        <div className="flex flex-col items-center gap-6 lg:items-start short:items-start short:gap-3 short:self-start">
           <CardFan />
           <div>
             <h1 className="flex flex-wrap items-center justify-center gap-x-5 lg:justify-start">
@@ -145,7 +156,8 @@ export function HomeScreen(props: HomeScreenProps) {
               {home.friends}
             </Button>
           )}
-          <DailyCard daily={daily} dailyUnderway={dailyUnderway} onDaily={onDaily} />
+          <ActivityCard icon={CalendarBlankIcon} title={home.daily} note={dailyNote({ daily, dailyUnderway }, copy)} onOpen={onDaily} />
+          <ActivityCard icon={PuzzlePieceIcon} title={home.endgames} note={home.endgamesNote} onOpen={onEndgames} />
           <div className="mt-3 short:mt-0">
             <Choice
               label={home.level}

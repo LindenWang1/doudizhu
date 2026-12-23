@@ -1,22 +1,21 @@
 import { BIG_JOKER, SMALL_JOKER, rankLabel, type Card } from '../../engine'
+import { CourtFigure, courtOf } from './CourtFigure'
 
 export type CardSize = 'xs' | 'sm' | 'trick' | 'hand'
 
-const SIZES: Record<CardSize, { box: string; rank: string; pip: string; art: string }> = {
-  xs: { box: 'h-10 w-7 sm:h-14 sm:w-10 short:h-10 short:w-7', rank: 'text-caption', pip: 'hidden', art: 'text-body' },
-  sm: { box: 'h-15 w-11 sm:h-20 sm:w-14 short:h-13 short:w-10', rank: 'text-small sm:text-body short:text-small', pip: 'text-body sm:text-heading short:text-body', art: 'text-lead sm:text-heading' },
+const SIZES: Record<CardSize, { box: string; rank: string; pip: string }> = {
+  xs: { box: 'h-10 w-7 sm:h-14 sm:w-10 short:h-10 short:w-7', rank: 'text-caption', pip: 'hidden' },
+  sm: { box: 'h-15 w-11 sm:h-20 sm:w-14 short:h-13 short:w-10', rank: 'text-small sm:text-body short:text-small', pip: 'text-body sm:text-heading short:text-body' },
   /** Sized by the space in the middle of the table. See `.trick` in the stylesheet. */
   trick: {
     box: 'h-(--trick-card) w-[calc(var(--trick-card)*0.7)]',
     rank: 'text-[length:calc(var(--trick-card)*0.2)]',
     pip: 'text-[length:calc(var(--trick-card)*0.32)]',
-    art: 'text-[length:calc(var(--trick-card)*0.26)]',
   },
   hand: {
     box: 'h-22 w-15.5 sm:h-29 sm:w-20 lg:h-34 lg:w-24 short:h-23 short:w-16',
     rank: 'text-lead sm:text-heading short:text-lead',
     pip: 'text-heading sm:text-4xl lg:text-5xl short:text-heading',
-    art: 'text-heading sm:text-4xl short:text-heading',
   },
 }
 
@@ -32,7 +31,6 @@ function JokerFace({ card, size }: { card: Card; size: CardSize }) {
         {card.rank === BIG_JOKER ? '大' : '小'}
         <br />王
       </span>
-      {size !== 'xs' && <span className={`absolute right-1.5 bottom-1 leading-none ${SIZES[size].art}`}>★</span>}
     </>
   )
 }
@@ -44,25 +42,37 @@ function NumberFace({ card, size }: { card: Card; size: CardSize }) {
         {rankLabel(card.rank)}
         <span className="mt-0.5 text-[0.85em]">{SUIT_GLYPHS[card.suit]}</span>
       </span>
-      <span className={`absolute right-1.5 bottom-1 leading-none ${SIZES[size].pip}`}>{SUIT_GLYPHS[card.suit]}</span>
+      {!courtOf(card.rank) && <span className={`absolute right-1.5 bottom-1 leading-none ${SIZES[size].pip}`}>{SUIT_GLYPHS[card.suit]}</span>}
     </>
   )
+}
+
+/** Under the next card only a strip shows, so the figure shrinks to stay whole inside it. */
+const COURT_PLACES = { whole: 'right-[3%] h-[66%] w-[72%]', covered: 'left-[3%] h-[45%] w-[45%]' }
+
+/** The papercut on a picture card. The smallest cards only have room for the corner. */
+function Picture({ card, size, covered }: Required<Pick<PlayingCardProps, 'card' | 'size' | 'covered'>>) {
+  const court = courtOf(card.rank)
+  return court && size !== 'xs' ? <CourtFigure court={court} className={`absolute bottom-[2%] ${COURT_PLACES[covered ? 'covered' : 'whole']}`} /> : null
 }
 
 interface PlayingCardProps {
   card: Card
   size?: CardSize
+  /** Whether the next card in the row lies over most of this one. */
+  covered?: boolean
   className?: string
 }
 
 /** A card face. Decorative: whatever holds it supplies the words. */
-export function PlayingCard({ card, size = 'sm', className = 'shadow-card' }: PlayingCardProps) {
+export function PlayingCard({ card, size = 'sm', covered = false, className = 'shadow-card' }: PlayingCardProps) {
   const ink = isRed(card) ? 'text-card-red' : 'text-card-ink'
   return (
     <span
       aria-hidden="true"
       className={`relative inline-flex shrink-0 flex-col items-start overflow-hidden rounded-card bg-card-face px-0.5 pt-1 select-none ${ink} ${SIZES[size].box} ${className}`}
     >
+      <Picture card={card} size={size} covered={covered} />
       {isJoker(card) ? <JokerFace card={card} size={size} /> : <NumberFace card={card} size={size} />}
     </span>
   )
@@ -92,9 +102,9 @@ export const overlapFor = (size: CardSize) =>
 export function CardRow({ cards, size = 'sm' }: { cards: Card[]; size?: CardSize }) {
   return (
     <span className="flex max-w-full min-w-0">
-      {cards.map((card) => (
+      {cards.map((card, index) => (
         <span key={card.id} className={overlapFor(size)}>
-          <PlayingCard card={card} size={size} />
+          <PlayingCard card={card} size={size} covered={index < cards.length - 1} />
         </span>
       ))}
     </span>

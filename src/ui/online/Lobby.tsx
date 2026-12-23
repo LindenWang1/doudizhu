@@ -10,7 +10,7 @@ import { Button, IconButton } from '../kit/Button'
 import { Choice, Switch } from '../kit/Choice'
 import { FIGURES } from '../table/Seats'
 import { hostSeat, nameInRoom } from './onlineNames'
-import { RoomShell } from './RoomShell'
+import { EveningPage } from '../EveningPage'
 
 interface LobbyProps {
   view: RoomView
@@ -67,13 +67,6 @@ function Invitation({ view }: { view: RoomView }) {
   )
 }
 
-const Portrait = ({ seat }: { seat: Seat }) =>
-  seat === 0 ? (
-    <StampMark characters="我" size={56} />
-  ) : (
-    <Papercut figure={FIGURES[seat]} className="size-14 shadow-card" />
-  )
-
 function SeatNotes({ view, seat }: { view: RoomView; seat: Seat }) {
   const { online, table, levels } = useCopy()
   const occupant = view.seats[seat]
@@ -112,7 +105,7 @@ function SeatRow({ view, seat, hosting, send }: { view: RoomView; seat: Seat; ho
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3">
       <span className={empty ? 'opacity-35' : ''}>
-        <Portrait seat={seat} />
+        <Papercut figure={FIGURES[seat]} className="size-14 shadow-card" />
       </span>
       <div>
         <p className={`font-display font-bold ${empty ? 'text-body text-text-muted' : 'text-lead wrap-anywhere max-[23rem]:text-body'}`}>
@@ -190,7 +183,7 @@ export function Lobby({ view, send, onLeave }: LobbyProps) {
   const { online } = useCopy()
   const hosting = hostSeat(view) === 0
   return (
-    <RoomShell onBack={onLeave}>
+    <EveningPage onBack={onLeave}>
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-10 lg:pt-6 short:grid-cols-2 short:items-start short:gap-4">
         <Invitation view={view} />
         <section aria-labelledby="seats-heading" className="flex flex-col gap-6 rounded-panel bg-surface/90 p-5 shadow-panel sm:p-6 short:gap-4 short:p-4">
@@ -212,6 +205,6 @@ export function Lobby({ view, send, onLeave }: LobbyProps) {
           )}
         </section>
       </div>
-    </RoomShell>
+    </EveningPage>
   )
 }
