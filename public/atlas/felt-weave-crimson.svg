@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <pattern id="weave" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#2a1014"/>
+      <path d="M0 0h16M0 8h16M0 0v16M8 0v16" stroke="#5a2830" stroke-width="0.6" opacity="0.55"/>
+      <path d="M0 4h16M0 12h16M4 0v16M12 0v16" stroke="#18080a" stroke-width="0.4" opacity="0.45"/>
+      <circle cx="8" cy="8" r="0.8" fill="#8a3848" opacity="0.28"/>
+    </pattern>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.06  0 0 0 0 0.08  0 0 0 0.35 0"/>
+    </filter>
+  </defs>
+  <rect width="256" height="256" fill="url(#weave)"/>
+  <rect width="256" height="256" filter="url(#grain)" opacity="0.35"/>
+</svg>
