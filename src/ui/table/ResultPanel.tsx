@@ -48,7 +48,10 @@ interface ResultPanelProps {
   /** Text to share, for the daily deal only. */
   shareText: string | null
   onNext: () => void
-  onSame: () => void
+  /** Only in practice, where the same cards can be dealt again. */
+  onSame?: () => void
+  /** Who the next hand is waiting for, once you have asked for it. */
+  waiting?: string | null
 }
 
 function ShareButton({ text }: { text: string }) {
@@ -64,7 +67,7 @@ function ShareButton({ text }: { text: string }) {
 }
 
 /** The hand settled up on a sheet of deed paper, stamped by whichever side won. */
-export function ResultPanel({ game, nameOf, shareText, onNext, onSame }: ResultPanelProps) {
+export function ResultPanel({ game, nameOf, shareText, onNext, onSame, waiting }: ResultPanelProps) {
   const copy = useCopy()
   const { result, table } = copy
   const next = useRef<HTMLButtonElement>(null)
@@ -109,11 +112,14 @@ export function ResultPanel({ game, nameOf, shareText, onNext, onSame }: ResultP
           {stakeReasons(game, copy).map((reason) => `, ${reason}`)}
         </p>
         <div className="mt-6 flex flex-wrap gap-2 short:mt-2">
-          <Button ref={next} variant="primary" onClick={onNext}>
+          <Button ref={next} variant="primary" disabled={Boolean(waiting)} onClick={onNext}>
             {result.again}
           </Button>
-          <Button onClick={onSame}>{result.same}</Button>
+          {onSame && <Button onClick={onSame}>{result.same}</Button>}
           {shareText && <ShareButton text={shareText} />}
+          <p role="status" className="self-center text-small text-text-muted">
+            {waiting}
+          </p>
         </div>
       </motion.section>
     </div>

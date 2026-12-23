@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, TranslateIcon } from '@phosphor-icons/react'
+import { CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, TranslateIcon, UsersThreeIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import type { Card, Difficulty } from '../engine'
 import type { HistoryEntry } from '../game/history'
@@ -49,6 +49,8 @@ interface HomeScreenProps {
   onDifficulty: (difficulty: Difficulty) => void
   onDeal: () => void
   onResume: () => void
+  /** Missing when this copy of the game has no room server. */
+  onFriends?: () => void
   onDaily: () => void
   onOpen: (panel: 'history' | 'settings' | 'rules') => void
 }
@@ -73,7 +75,7 @@ function DailyCard({ daily, onDaily }: Pick<HomeScreenProps, 'daily' | 'onDaily'
 }
 
 export function HomeScreen(props: HomeScreenProps) {
-  const { lang, difficulty, canResume, daily, onLang, onDifficulty, onDeal, onResume, onDaily, onOpen } = props
+  const { lang, difficulty, canResume, daily, onLang, onDifficulty, onDeal, onResume, onFriends, onDaily, onOpen } = props
   const { home, levels, levelNotes, actions, title, otherLanguage } = useCopy()
   const otherLang: Lang = lang === 'en' ? 'zh' : 'en'
   return (
@@ -123,6 +125,12 @@ export function HomeScreen(props: HomeScreenProps) {
           <Button size="lg" variant={canResume ? 'secondary' : 'primary'} onClick={onDeal}>
             {canResume ? home.newHand : home.deal}
           </Button>
+          {onFriends && (
+            <Button size="lg" onClick={onFriends}>
+              <UsersThreeIcon className="text-lead" aria-hidden="true" />
+              {home.friends}
+            </Button>
+          )}
           <DailyCard daily={daily} onDaily={onDaily} />
           <div className="mt-3 short:mt-0">
             <Choice

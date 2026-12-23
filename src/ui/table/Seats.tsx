@@ -2,14 +2,13 @@ import { HandsClappingIcon, SmileyAngryIcon, SmileyIcon, SmileySadIcon, ThumbsUp
 import { AnimatePresence, motion } from 'motion/react'
 import { isBomb, type GameState, type Seat, type SeatAction } from '../../engine'
 import { HUMAN, type TableEvent } from '../../game/table'
+import type { EmoteId } from '../../game/emotes'
 import { useCopy } from '../../i18n'
 import { Papercut } from '../art/Papercut'
 import { StampMark } from '../art/StampMark'
 import { CardBack, CardRow, PlayingCard } from '../cards/PlayingCard'
 import { MOVE } from './motion'
 import { LEFT, RIGHT } from './seatNames'
-
-export type EmoteId = 'nice' | 'haha' | 'oof' | 'grr' | 'bravo'
 
 export const EMOTE_ICONS: Record<EmoteId, Icon> = {
   nice: ThumbsUpIcon,
@@ -66,7 +65,7 @@ export function Points({ score }: { score: string }) {
   )
 }
 
-const FIGURES = { [RIGHT]: 'ox', [LEFT]: 'hare' } as const
+export const FIGURES = { [RIGHT]: 'ox', [LEFT]: 'hare' } as const
 
 interface OpponentProps {
   game: GameState
@@ -74,6 +73,7 @@ interface OpponentProps {
   name: string
   score: string
   emote: Emote | null
+  away: boolean
 }
 
 function Portrait({ game, seat }: Pick<OpponentProps, 'game' | 'seat'>) {
@@ -83,7 +83,7 @@ function Portrait({ game, seat }: Pick<OpponentProps, 'game' | 'seat'>) {
     <span className="relative row-span-2 block">
       <Papercut
         figure={FIGURES[seat]}
-        className={`size-14 transition-[box-shadow] duration-200 sm:size-22 short:size-13 ${thinking ? 'shadow-landlord' : 'shadow-card'}`}
+        className={`size-14 transition-[box-shadow] duration-200 max-[23rem]:size-12 sm:size-22 short:size-13 ${thinking ? 'shadow-landlord' : 'shadow-card'}`}
       />
       {isLandlord && (
         <motion.span
@@ -100,23 +100,24 @@ function Portrait({ game, seat }: Pick<OpponentProps, 'game' | 'seat'>) {
 }
 
 /** Someone else at the table: who they are, which side they're on and how many cards they hold. */
-export function Opponent({ game, seat, name, score, emote }: OpponentProps) {
+export function Opponent({ game, seat, name, score, emote, away }: OpponentProps) {
   const { table } = useCopy()
   const count = game.hands[seat].length
   const nearlyOut = count <= 2 && game.phase === 'play'
   const thinking = game.turn === seat && game.phase !== 'over'
   return (
-    <section aria-label={name} className="relative grid shrink-0 grid-cols-[auto_auto] items-center gap-x-3 sm:flex sm:w-36 sm:flex-col sm:gap-2 sm:text-center short:grid short:w-auto short:gap-x-3 short:gap-y-0 short:text-left">
+    <section aria-label={name} className="relative grid shrink-0 grid-cols-[auto_auto] items-center gap-x-3 max-[23rem]:gap-x-2 sm:flex sm:w-36 sm:flex-col sm:gap-2 sm:text-center short:grid short:w-auto short:gap-x-3 short:gap-y-0 short:text-left">
       <EmoteBubble emote={emote} seat={seat} />
       <Portrait game={game} seat={seat} />
       <span className="flex min-w-0 flex-col">
-        <span className="max-w-28 truncate font-display text-body font-bold sm:max-w-36" title={name}>
+        <span className="max-w-24 truncate font-display max-[23rem]:max-w-20 text-body font-bold sm:max-w-36" title={name}>
           {name}
           {thinking && <span className="sr-only">{table.thinking(name)}</span>}
         </span>
         <span className="flex gap-2 whitespace-nowrap sm:flex-col sm:gap-0 short:flex-row short:gap-2">
           <RoleTag game={game} seat={seat} />
           <Points score={score} />
+          {away && <span className="text-caption font-medium text-accent-text">{table.away}</span>}
         </span>
       </span>
       <span className="flex flex-col items-start gap-1 sm:items-center short:items-start">

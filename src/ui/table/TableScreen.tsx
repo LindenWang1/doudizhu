@@ -1,29 +1,38 @@
 import { LayoutGroup } from 'motion/react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { hintsFor, type Hints } from '../../ai/hints'
 import { comboThatBeats, viewFrom, type GameState, type Seat, type SeatIntent } from '../../engine'
 import { problemWith, promptFor, tipFor } from '../../game/prompts'
 import type { Settings } from '../../game/settings'
-import { canTakeBack, HUMAN, type Table, type TableAction } from '../../game/table'
+import { EMOTE_IDS, type EmoteId } from '../../game/emotes'
+import { HUMAN, type Table } from '../../game/table'
 import { useHand } from '../../hooks/useHand'
 import { useShortcuts } from '../../hooks/useShortcuts'
-import { useCopy, type Copy } from '../../i18n'
+import { useCopy } from '../../i18n'
 import { CardRow } from '../cards/PlayingCard'
 import { answersFor, Controls, HandTools } from './Controls'
 import { Hand } from './Hand'
-import { ResultPanel } from './ResultPanel'
-import { EMOTE_ICONS, EmoteBubble, Moment, Opponent, Points, RoleTag, SeatPlay, type Emote, type EmoteId } from './Seats'
-import { LEFT, nameOf, RIGHT } from './seatNames'
+import { EmoteBubble, Moment, Opponent, Points, RoleTag, SeatPlay, type Emote } from './Seats'
+import { LEFT, RIGHT } from './seatNames'
 import { Tip, useTips } from './Tip'
 import { TopBar } from './TopBar'
-import { useEmotes } from './useEmotes'
 
 interface TableScreenProps {
   table: Table
-  dispatch: (action: TableAction) => void
   settings: Settings
+  nameOf: (seat: Seat) => string
+  /** Seats whose player has lost their connection. */
+  isAway?: (seat: Seat) => boolean
+  emote: Emote | null
+  /** The time left for this turn, in an online room. */
+  clock?: ReactNode
+  /** The settling-up, once the hand is over. */
+  children: ReactNode
   onSettings: (patch: Partial<Settings>) => void
-  onNextHand: () => void
+  onAct: (intent: SeatIntent) => void
+  /** Null when there is no turn to take back. */
+  onTakeBack: (() => void) | null
+  onEmote: (id: EmoteId) => void
   onLeave: () => void
   onOpen: (panel: 'rules' | 'settings') => void
 }
@@ -33,7 +42,7 @@ const NO_HINTS: Hints = { plays: [], passLooksBetter: false }
 const isYourPlay = (game: GameState) => game.phase === 'play' && game.turn === HUMAN
 
 /** Your turn: what you can do with it, and the hint you are up to. */
-function useYourTurn({ table, dispatch, settings }: Pick<TableScreenProps, 'table' | 'dispatch' | 'settings'>) {
+function useYourTurn({ table, onAct, settings }: Pick<TableScreenProps, 'table' | 'onAct' | 'settings'>) {
   const { game } = table
   const hand = useHand(game.hands[HUMAN], settings.sortMode)
   const [hintIndex, setHintIndex] = useState(0)
@@ -42,9 +51,8 @@ function useYourTurn({ table, dispatch, settings }: Pick<TableScreenProps, 'tabl
   const canPass = isYourPlay(game) && game.trick.lastCombo !== null
 
   function send(intent: SeatIntent) {
-    hand.clear()
     setHintIndex(0)
-    dispatch({ type: 'act', seat: HUMAN, intent, at: Date.now() })
+    onAct(intent)
   }
 
   return {
@@ -54,7 +62,11 @@ function useYourTurn({ table, dispatch, settings }: Pick<TableScreenProps, 'tabl
     canPlay: combo !== null,
     send,
     play: () => combo && send({ kind: 'play', action: { type: 'play', combo } }),
-    pass: () => canPass && send({ kind: 'play', action: { type: 'pass' } }),
+    pass() {
+      if (!canPass) return
+      hand.clear()
+      send({ kind: 'play', action: { type: 'pass' } })
+    },
     hint() {
       if (hints.plays.length === 0) return
       hand.pick(hints.plays[hintIndex % hints.plays.length].cards.map((card) => card.id))
@@ -66,7 +78,7 @@ function useYourTurn({ table, dispatch, settings }: Pick<TableScreenProps, 'tabl
 type YourTurn = ReturnType<typeof useYourTurn>
 
 const emoteShortcuts = (react: (id: EmoteId) => void) =>
-  Object.fromEntries((Object.keys(EMOTE_ICONS) as EmoteId[]).map((id, index) => [String(index + 1), () => react(id)]))
+  Object.fromEntries(EMOTE_IDS.map((id, index) => [String(index + 1), () => react(id)]))
 
 /** Enter accepts and N declines, whether that means a bid or a play. */
 function answer(turn: YourTurn, game: GameState, accept: boolean) {
@@ -100,10 +112,10 @@ interface SeatText {
 }
 
 /** The two others at the table, with everyone's last play laid out between you. */
-function Stage({ game, emote, name, score }: SeatText & { game: GameState; emote: Emote | null }) {
+function Stage({ game, emote, isAway, name, score }: SeatText & Pick<TableScreenProps, 'emote' | 'isAway'> & { game: GameState }) {
   const seat = (id: typeof LEFT | typeof RIGHT) => (
     <>
-      <Opponent game={game} seat={id} name={name(id)} score={score(id)} emote={emote} />
+      <Opponent game={game} seat={id} name={name(id)} score={score(id)} emote={emote} away={isAway?.(id) ?? false} />
       <SeatPlay game={game} seat={id} />
     </>
   )
@@ -120,12 +132,13 @@ function Stage({ game, emote, name, score }: SeatText & { game: GameState; emote
   )
 }
 
-function Prompt({ game, turn, name }: { game: GameState; turn: YourTurn; name: SeatText['name'] }) {
+function Prompt({ game, turn, name, clock }: { game: GameState; turn: YourTurn; name: SeatText['name']; clock: ReactNode }) {
   const copy = useCopy()
   const problem = problemWith(game, turn.hand.pickedCards, copy)
   return (
     <p className={`min-h-6 px-4 text-center text-small ${problem ? 'font-medium text-accent-text' : 'text-text-muted'}`}>
       {problem ?? promptFor(game, turn.hints, name, copy)}
+      {clock}
     </p>
   )
 }
@@ -140,28 +153,27 @@ function You({ game, name, score }: SeatText & { game: GameState }) {
   )
 }
 
-export function TableScreen({ table, dispatch, settings, onSettings, onNextHand, onLeave, onOpen }: TableScreenProps) {
+export function TableScreen(props: TableScreenProps) {
+  const { table, settings, nameOf, isAway, emote, clock, children, onSettings, onAct, onTakeBack, onEmote, onLeave, onOpen } = props
   const copy = useCopy()
   const { game, event } = table
-  const turn = useYourTurn({ table, dispatch, settings })
+  const turn = useYourTurn({ table, onAct, settings })
   const { hand } = turn
-  const { emote, react } = useEmotes(table)
   const { tip, dismiss } = useTips(tipFor(game), settings.tips)
 
   const seatText: SeatText = {
-    name: (seat) => nameOf(seat, settings, copy),
+    name: nameOf,
     score: (seat) => copy.signed(table.scores[seat]),
   }
-  const takeBackAllowed = settings.takeBacks && canTakeBack(table)
 
   const toggleSort = () => {
     hand.resort()
     onSettings({ sortMode: settings.sortMode === 'rank' ? 'suit' : 'rank' })
   }
   const takeBack = () => {
-    if (!takeBackAllowed) return
+    if (!onTakeBack) return
     hand.clear()
-    dispatch({ type: 'take_back' })
+    onTakeBack()
   }
 
   useShortcuts(settings.shortcuts, {
@@ -172,7 +184,7 @@ export function TableScreen({ table, dispatch, settings, onSettings, onNextHand,
     s: toggleSort,
     g: () => hand.canGroup && hand.group(),
     u: takeBack,
-    ...emoteShortcuts(react),
+    ...emoteShortcuts(onEmote),
   })
 
   return (
@@ -198,14 +210,14 @@ export function TableScreen({ table, dispatch, settings, onSettings, onNextHand,
       </div>
 
       <LayoutGroup>
-        <Stage game={game} emote={emote} {...seatText} />
+        <Stage game={game} emote={emote} isAway={isAway} {...seatText} />
         <div inert={game.phase === 'over'} className="relative z-10 pb-2 sm:pb-4 short:pb-1">
           {tip && (
             <div className="px-3 pb-2 short:pb-1">
               <Tip key={tip} id={tip} onDismiss={dismiss} />
             </div>
           )}
-          <Prompt game={game} turn={turn} name={seatText.name} />
+          <Prompt game={game} turn={turn} name={seatText.name} clock={clock} />
           <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 pt-2 sm:grid-cols-[1fr_auto_1fr] sm:px-6 short:pt-1">
             <You game={game} {...seatText} />
             <Controls
@@ -223,10 +235,10 @@ export function TableScreen({ table, dispatch, settings, onSettings, onNextHand,
             <HandTools
               hand={hand}
               sortMode={settings.sortMode}
-              canTakeBack={takeBackAllowed}
+              canTakeBack={onTakeBack !== null}
               onSort={toggleSort}
               onTakeBack={takeBack}
-              onEmote={react}
+              onEmote={onEmote}
             />
           </div>
           <div className="relative">
@@ -237,25 +249,7 @@ export function TableScreen({ table, dispatch, settings, onSettings, onNextHand,
       </LayoutGroup>
 
       <Moment event={event} />
-      {game.phase === 'over' && (
-        <ResultPanel
-          game={game}
-          nameOf={seatText.name}
-          shareText={table.dailyKey && shareLine(table, copy)}
-          onNext={onNextHand}
-          onSame={() => dispatch(sameCards(table))}
-        />
-      )}
+      {game.phase === 'over' && children}
     </main>
   )
-}
-
-function sameCards({ game, dailyKey, difficulty }: Table): TableAction {
-  if (dailyKey) return { type: 'deal_daily', dateKey: dailyKey }
-  return { type: 'deal', seed: game.dealSeed, difficulty, rules: game.rules }
-}
-
-function shareLine({ game, dailyKey }: Table, copy: Copy): string {
-  const role = game.bid.landlord === HUMAN ? copy.table.landlord : copy.table.farmer
-  return copy.share(dailyKey!, role, copy.signed(game.scores[HUMAN]))
 }

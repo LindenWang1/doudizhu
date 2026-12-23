@@ -15,7 +15,7 @@ function Kitty({ game }: { game: GameState }) {
     <div role="img" aria-label={label} className="flex gap-1 [perspective:600px]">
       {game.kitty.map((kittyCard, index) => (
         <motion.span
-          key={kittyCard.id}
+          key={index}
           initial={false}
           animate={{ rotateY: shown ? 0 : 180 }}
           transition={{ ...MOVE, delay: index * 0.08 }}

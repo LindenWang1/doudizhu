@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { isBomb, type Seat } from '../../engine'
+import type { EmoteId } from '../../game/emotes'
 import { HUMAN, type Table } from '../../game/table'
-import type { Emote, EmoteId } from './Seats'
+import type { Emote } from './Seats'
 
 const REACTION_CHANCE = 0.4
 const REACTION_DELAY = 700

@@ -6,11 +6,5 @@
     "complexity": ["error", { "max": 10 }],
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error"
-  },
-  "overrides": [
-    {
-      "files": ["server/ws-host.mjs"],
-      "rules": { "complexity": "off" }
-    }
-  ]
+  }
 }

@@ -9,10 +9,11 @@ import {
 } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { GameState, SeatIntent, SortMode } from '../../engine'
+import { EMOTE_IDS, type EmoteId } from '../../game/emotes'
 import type { HandState } from '../../hooks/useHand'
 import { useCopy } from '../../i18n'
 import { Button, IconButton } from '../kit/Button'
-import { EMOTE_ICONS, type EmoteId } from './Seats'
+import { EMOTE_ICONS } from './Seats'
 
 type Send = (intent: SeatIntent) => void
 
@@ -101,7 +102,7 @@ function EmoteMenu({ onEmote }: { onEmote: (id: EmoteId) => void }) {
       </IconButton>
       {open && (
         <div className="absolute right-0 bottom-full z-40 mb-2 flex flex-col rounded-control bg-surface-raised p-1 shadow-panel">
-          {(Object.keys(EMOTE_ICONS) as EmoteId[]).map((id) => {
+          {EMOTE_IDS.map((id) => {
             const Glyph = EMOTE_ICONS[id]
             return (
               <Button

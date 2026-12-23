@@ -5,12 +5,10 @@ import type { Settings } from '../../game/settings'
 import { useCopy } from '../../i18n'
 import { Button } from '../kit/Button'
 import { Choice, Switch } from '../kit/Choice'
+import { Field } from '../kit/Field'
 import { Sheet } from '../kit/Sheet'
 
 type Patch = (patch: Partial<Settings>) => void
-
-const FIELD =
-  'min-h-11 w-full min-w-0 rounded-control bg-page/60 px-3 text-body text-text shadow-[0_0_0_1.5px_var(--color-line)] placeholder:text-text-faint'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -46,7 +44,7 @@ function Names({ settings, patch }: { settings: Settings; patch: Patch }) {
       <legend className="mb-2 text-small text-text-muted">{copy.names}</legend>
       <div className="flex gap-2">
         {SEATS.map((seat) => (
-          <input
+          <Field
             key={seat}
             name={`seat-${seat}`}
             aria-label={copy.nameFor(names[seat])}
@@ -54,7 +52,6 @@ function Names({ settings, patch }: { settings: Settings; patch: Patch }) {
             value={settings.names[seat]}
             maxLength={14}
             autoComplete="off"
-            className={FIELD}
             onChange={(event) =>
               patch({ names: settings.names.map((name, index) => (index === seat ? event.target.value : name)) as Settings['names'] })
             }
@@ -88,7 +85,7 @@ function DealNumber({ seed, onSeed }: { seed: number; onSeed: (seed: number) => 
         {copy.seed}
       </label>
       <div className="flex gap-2">
-        <input
+        <Field
           id={id}
           name="deal-number"
           inputMode="numeric"
@@ -97,7 +94,7 @@ function DealNumber({ seed, onSeed }: { seed: number; onSeed: (seed: number) => 
           value={text}
           aria-invalid={invalid}
           aria-describedby={`${id}-help`}
-          className={`${FIELD} numeric`}
+          className="numeric"
           onChange={(event) => {
             setText(event.target.value)
             setInvalid(false)
@@ -135,32 +132,48 @@ function ShortcutList() {
 interface SettingsPanelProps {
   settings: Settings
   patch: Patch
+  /** Null in an online room, where the host sets the rules and the server deals. */
+  practice: PracticeControls | null
+  onClose: () => void
+}
+
+interface PracticeControls {
   seed: number
   onSeed: (seed: number) => void
   onResetScores: () => void
-  onClose: () => void
 }
 
 const optionsFrom = <T extends string>(labels: Record<T, string>) =>
   (Object.entries(labels) as [T, string][]).map(([value, label]) => ({ value, label }))
 
-export function SettingsPanel({ settings, patch, seed, onSeed, onResetScores, onClose }: SettingsPanelProps) {
+type PatchProps = Pick<SettingsPanelProps, 'settings' | 'patch'>
+
+function PracticeSettings({ settings, patch, seed, onSeed, onResetScores }: PatchProps & PracticeControls) {
   const { settings: copy, levels } = useCopy()
   return (
+    <Group title={copy.game}>
+      <Choice label={copy.level} value={settings.difficulty} options={optionsFrom(levels)} onChange={(difficulty) => patch({ difficulty })} />
+      <div>
+        <Switches keys={['allowDouble', 'openHand']} settings={settings} patch={patch} />
+        <p className="text-small text-text-muted">{copy.nextDeal}</p>
+      </div>
+      <Choice label={copy.pace} value={settings.pace} options={optionsFrom(copy.paces)} onChange={(pace) => patch({ pace })} />
+      <Names settings={settings} patch={patch} />
+      <DealNumber seed={seed} onSeed={onSeed} />
+      <Button className="self-start" onClick={onResetScores}>
+        {copy.resetScores}
+      </Button>
+    </Group>
+  )
+}
+
+const HELPERS: SwitchKey[] = ['showCounter', 'dragSelect', 'tips', 'shortcuts']
+
+export function SettingsPanel({ settings, patch, practice, onClose }: SettingsPanelProps) {
+  const { settings: copy } = useCopy()
+  return (
     <Sheet title={copy.title} onClose={onClose}>
-      <Group title={copy.game}>
-        <Choice label={copy.level} value={settings.difficulty} options={optionsFrom(levels)} onChange={(difficulty) => patch({ difficulty })} />
-        <div>
-          <Switches keys={['allowDouble', 'openHand']} settings={settings} patch={patch} />
-          <p className="text-small text-text-muted">{copy.nextDeal}</p>
-        </div>
-        <Choice label={copy.pace} value={settings.pace} options={optionsFrom(copy.paces)} onChange={(pace) => patch({ pace })} />
-        <Names settings={settings} patch={patch} />
-        <DealNumber seed={seed} onSeed={onSeed} />
-        <Button className="self-start" onClick={onResetScores}>
-          {copy.resetScores}
-        </Button>
-      </Group>
+      {practice && <PracticeSettings settings={settings} patch={patch} {...practice} />}
       <Group title={copy.look}>
         <Choice
           label={copy.language}
@@ -175,7 +188,7 @@ export function SettingsPanel({ settings, patch, seed, onSeed, onResetScores, on
         <Switches keys={['sound', 'voice', 'reducedMotion', 'highContrast']} settings={settings} patch={patch} />
       </Group>
       <Group title={copy.help}>
-        <Switches keys={['takeBacks', 'showCounter', 'dragSelect', 'tips', 'shortcuts']} settings={settings} patch={patch} />
+        <Switches keys={practice ? ['takeBacks', ...HELPERS] : HELPERS} settings={settings} patch={patch} />
         {settings.shortcuts && <ShortcutList />}
       </Group>
     </Sheet>

@@ -1,0 +1,34 @@
+name = "doudizhu-rooms"
+main = "server/rooms.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Websites allowed to use this server, separated by spaces. Localhost always is.
+GAME_ORIGINS = "https://lindenwang1.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]
+
+# New rooms from one connection, per minute.
+[[ratelimits]]
+name = "CREATE_LIMIT"
+namespace_id = "3101"
+
+  [ratelimits.simple]
+  limit = 6
+  period = 60
+
+# Tries at entering a room from one connection, so codes can't be guessed by the thousand.
+[[ratelimits]]
+name = "ENTER_LIMIT"
+namespace_id = "3102"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60
