@@ -1,0 +1,25 @@
+# Runs on every push and pull request: installs the pinned packages on a fresh
+# Linux machine and runs every check.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint                      # includes the complexity limit of 10
+      - run: npm test                          # rules, computer players, table, translations
+      - run: npm run build
+      - run: npm run arena -- normal easy 100  # quick look at the computer levels, printed in the log
