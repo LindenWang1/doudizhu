@@ -18,6 +18,9 @@ interface Playout {
 }
 
 const MAX_DOUBLINGS = 3
+const FORESIGHT = 3
+/** Shorter while trying plays out, which happens thousands of times a turn. */
+const PLAYOUT_FORESIGHT = 2
 
 /** Deal the unseen cards at random in a way that fits everything this seat has been shown. */
 export function guessHands(view: SeatView, landlord: Seat, rng: Rng): Counts[] {
@@ -63,8 +66,10 @@ function play(table: Playout, move: RankMove | null): Playout {
 }
 
 function positionOf(table: Playout): Position {
-  const { turn: seat, landlord, cardsLeft, toBeat, lastPlayer } = table
-  return { seat, landlord, counts: table.hands[seat], cardsLeft, toBeat, lastPlayer }
+  const { turn: seat, landlord, cardsLeft, toBeat, lastPlayer, hands } = table
+  const afterNext = hands[nextTurn(nextTurn(seat))]
+  const unseen = hands[nextTurn(seat)].map((count, rank) => count + afterNext[rank])
+  return { seat, landlord, counts: hands[seat], unseen, cardsLeft, toBeat, lastPlayer, foresight: PLAYOUT_FORESIGHT }
 }
 
 /** Play the rest of the hand with the steady player in every seat. Positive is good for the landlord. */
@@ -75,9 +80,14 @@ function finishHand(start: Playout): number {
   return table.cardsLeft[table.landlord] === 0 ? stake : -stake
 }
 
+function unseenBy({ hand, playedPile }: SeatView): Counts {
+  const seen = countsOf([...hand, ...playedPile])
+  return countsOf(createDeck()).map((count, rank) => count - seen[rank])
+}
+
 export function positionFrom(view: SeatView, landlord: Seat): Position {
   const { seat, cardsLeft, toBeat, lastPlayer } = view
-  return { seat, landlord, counts: countsOf(view.hand), cardsLeft, toBeat, lastPlayer }
+  return { seat, landlord, counts: countsOf(view.hand), unseen: unseenBy(view), cardsLeft, toBeat, lastPlayer, foresight: FORESIGHT }
 }
 
 export interface SearchSize {

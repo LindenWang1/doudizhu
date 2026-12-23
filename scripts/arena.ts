@@ -1,13 +1,14 @@
 /**
- * Measure one computer level against another: node scripts/arena.ts hard normal 300 [firstSeed]
+ * Measure one computer level against another: node scripts/arena.ts hard normal 300 [firstSeed] [least]
  * Every deal is played three times so the first level sits in each seat once against two of the second,
  * and the average points per deal are free of card luck. Zero means they are equally strong.
+ * With `least`, it fails when the first level scores below that many points a deal.
  */
 import { createGame } from '../src/engine/game.ts'
 import type { Difficulty, GameState, Seat } from '../src/engine/types.ts'
 import { playComputerTurn } from '../src/ai/players.ts'
 
-const [hero = 'hard', field = 'normal', dealsText = '200', firstSeedText = '1'] = process.argv.slice(2)
+const [hero = 'hard', field = 'normal', dealsText = '200', firstSeedText = '1', least = '-Infinity'] = process.argv.slice(2)
 const deals = Number(dealsText)
 const firstSeed = Number(firstSeedText)
 
@@ -61,3 +62,7 @@ console.log(
     `farmer winning ${percent(tally.farmerWins, tally.games - tally.landlordGames)}, ` +
     `${(tally.heroMs / tally.heroTurns).toFixed(1)} ms a turn, slowest ${tally.slowest.toFixed(0)} ms`,
 )
+if (mean < Number(least)) {
+  console.error(`Expected at least ${least} points a deal.`)
+  process.exitCode = 1
+}

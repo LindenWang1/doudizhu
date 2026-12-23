@@ -27,4 +27,4 @@ jobs:
           npx wrangler dev --port 8787 &
           curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8787/
           npm run rooms:check
-      - run: npm run arena -- normal easy 100  # quick look at the computer levels, printed in the log
+      - run: npm run arena -- normal easy 200 1 0.5  # Normal has to stay clearly stronger than Easy

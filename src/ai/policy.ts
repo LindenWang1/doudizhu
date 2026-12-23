@@ -1,15 +1,20 @@
 import type { Seat } from '../engine/types.ts'
 import { handValue, ROUND_COST, type Counts } from './handValue.ts'
 import { followMoves, isBombMove, leadMoves, removeMove, type RankMove } from './moves.ts'
+import { sureWin } from './sureWin.ts'
 
 /** The table as the computer reasons about it: its own ranks, and only counts for everyone else. */
 export interface Position {
   seat: Seat
   landlord: Seat
   counts: Counts
+  /** Every card in the other two hands, by rank. */
+  unseen: Counts
   cardsLeft: number[]
   toBeat: Pick<RankMove, 'kind' | 'weight' | 'length'> | null
   lastPlayer: Seat | null
+  /** How many of its own turns to plan ahead when looking for a certain win. */
+  foresight: number
 }
 
 export interface ScoredMove {
@@ -25,9 +30,9 @@ const RIGHT_BEFORE_WIN = 1
 const isEnemy = (position: Position, seat: number) =>
   (seat === position.landlord) !== (position.seat === position.landlord)
 
-function fewestEnemyCards(position: Position): number {
-  return Math.min(...position.cardsLeft.filter((_, seat) => seat !== position.seat && isEnemy(position, seat)))
-}
+const enemyCardCounts = (position: Position) => position.cardsLeft.filter((_, seat) => isEnemy(position, seat))
+
+const fewestEnemyCards = (position: Position) => Math.min(...enemyCardCounts(position))
 
 function partnerSeat(position: Position): number | null {
   if (position.seat === position.landlord) return null
@@ -53,7 +58,6 @@ function bombCost(move: RankMove, cardsAfter: number, enemyCards: number): numbe
 
 function scoreMove(position: Position, move: RankMove, enemyCards: number): number {
   const cardsAfter = position.cardsLeft[position.seat] - move.ranks.length
-  if (cardsAfter === 0) return FINISH
   return (
     handValue(removeMove(position.counts, move)) -
     exposure(move, enemyCards) -
@@ -90,18 +94,29 @@ function leavesPartnerAlone(position: Position, move: RankMove): boolean {
 function scoreFollows(position: Position): ScoredMove[] {
   const enemyCards = fewestEnemyCards(position)
   const pass: ScoredMove = { move: null, score: handValue(position.counts) - costOfPassing(position) }
-  const wins = (move: RankMove) => move.ranks.length === position.cardsLeft[position.seat]
   const plays = followMoves(position.counts, position.toBeat!)
-    .filter((move) => wins(move) || leavesPartnerAlone(position, move))
+    .filter((move) => leavesPartnerAlone(position, move))
     .map((move) => ({ move, score: scoreMove(position, move, enemyCards) }))
   return [pass, ...plays]
 }
 
+/** Small enough that a certain win is worth looking for. */
+const ENDGAME = 12
+
+function certainWin(position: Position): RankMove | null {
+  const { cardsLeft, seat, counts, unseen, toBeat, foresight } = position
+  if (cardsLeft[seat] > ENDGAME) return null
+  const plays = toBeat ? followMoves(counts, toBeat) : leadMoves(counts)
+  return sureWin(plays, counts, { unseen, mostEnemyCards: Math.max(...enemyCardCounts(position)) }, foresight)
+}
+
 export function scoreMoves(position: Position): ScoredMove[] {
+  const winner = certainWin(position)
+  if (winner) return [{ move: winner, score: FINISH }]
   return position.toBeat ? scoreFollows(position) : scoreLeads(position)
 }
 
-/** The steady, sensible player: keep the hand in good shape and shed it in few turns. */
+/** The steady, sensible player: take a certain win, or else keep the hand in good shape and shed it in few turns. */
 export function choosePolicyMove(position: Position): RankMove | null {
   let best: ScoredMove = { move: null, score: -Infinity }
   for (const option of scoreMoves(position)) if (option.score > best.score) best = option

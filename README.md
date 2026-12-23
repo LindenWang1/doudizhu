@@ -18,14 +18,15 @@ average per deal before doubling, where 0 is even.
 
 | Matchup | Points per deal | Hands won | Deals |
 | --- | --- | --- | --- |
-| Normal against two Easy | +0.78 ± 0.06 | 77% | 400 |
-| Hard against two Normal | +0.30 ± 0.10 | 54% | 240 |
+| Normal against two Easy | +0.86 ± 0.04 | 81% | 1,000 |
+| Hard against two Normal | +0.25 ± 0.10 | 51% | 240 |
 
 Two sides of equal strength win about 47% of hands from one seat, because landlords and farmers don't
 win equally often.
 
 - **Easy** plays the lowest cards it can and slips up now and then.
 - **Normal** splits its hand into the fewest plays it can and helps its partner go out.
+  Near the end it spots any win that nobody can stop.
 - **Hard** guesses at the hidden cards many times and plays each guess out before it chooses.
 
 No level looks at cards it shouldn't see. Try a matchup with `npm run arena -- normal easy 400`.

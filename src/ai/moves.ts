@@ -61,18 +61,27 @@ function riderCost(counts: Counts, rank: number, copies: number): number {
   return rank + (counts[rank] === copies ? 0 : 9) + (rank >= TWO ? 12 : 0)
 }
 
-/** The cheapest legal cards to attach, or null when the hand has too few. Never both jokers. */
-function pickRiders(counts: Counts, low: number, length: number, kind: KindSpec): number[] | null {
+/** Single wings on an airplane may match each other. Everything else that rides along has to differ in rank. */
+const ridersMayMatch = (kind: KindSpec, length: number) => kind.riderCopies === 1 && length > 1
+
+/** One entry per rank that can ride, or one per spare card where riders may match. */
+function riderOptions(counts: Counts, low: number, length: number, kind: KindSpec): number[] {
   const options: number[] = []
   for (let rank = LOWEST_RANK; rank <= BIG_JOKER; rank++) {
     const inBody = rank >= low && rank < low + length
-    if (!inBody && counts[rank] >= kind.riderCopies) options.push(rank)
+    if (inBody || counts[rank] < kind.riderCopies) continue
+    options.push(...repeat(rank, ridersMayMatch(kind, length) ? counts[rank] : 1))
   }
-  options.sort((a, b) => riderCost(counts, a, kind.riderCopies) - riderCost(counts, b, kind.riderCopies))
-  const chosen = options.slice(0, kind.riders * length)
-  const bothJokers = chosen.includes(SMALL_JOKER) && chosen.includes(BIG_JOKER)
-  if (chosen.length < kind.riders * length || bothJokers) return null
-  return chosen.flatMap((rank) => repeat(rank, kind.riderCopies))
+  return options
+}
+
+/** The cheapest legal cards to attach, or null when the hand has too few. Never both jokers. */
+function pickRiders(counts: Counts, low: number, length: number, kind: KindSpec): number[] | null {
+  const cost = (rank: number) => riderCost(counts, rank, kind.riderCopies)
+  const options = riderOptions(counts, low, length, kind).sort((a, b) => cost(a) - cost(b) || a - b)
+  const wanted = kind.riders * length
+  const chosen = options.filter((rank) => rank !== BIG_JOKER || counts[SMALL_JOKER] === 0).slice(0, wanted)
+  return chosen.length < wanted ? null : chosen.flatMap((rank) => repeat(rank, kind.riderCopies))
 }
 
 function holdsBody(counts: Counts, low: number, length: number, copies: number): boolean {

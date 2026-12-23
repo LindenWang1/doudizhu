@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { createDeck } from '../engine/deck'
 import { createGame } from '../engine/game'
 import { generateLeads, legalMoves } from '../engine/moves'
-import { combo, midHand } from '../engine/testCards'
+import { cards, midHand } from '../engine/testCards'
 import type { Difficulty, GameState } from '../engine/types'
 import { viewFrom } from '../engine/view'
 import { countsOf } from './handValue'
+import { hintsFor } from './hints'
 import { guessHands } from './lookahead'
 import { followMoves, leadMoves, type RankMove } from './moves'
 import { choosePlay, playComputerTurn } from './players'
@@ -37,14 +39,48 @@ describe('the plays the computer considers', () => {
     expect(leadMoves(countsOf(hand)).filter((move) => !legal.has(moveSignature(move)))).toEqual([])
   })
 
-  it('always include an answer when a legal one exists', () => {
-    const { hands } = createGame(9)
-    for (const toBeat of [combo(3), combo(6, 6), combo(3, 4, 5, 6, 7), combo(5, 5, 5, 4), combo(3, 3, 4, 4, 5, 5)]) {
-      for (const hand of hands) {
+  it('include an answer whenever there is a legal one, whatever the shape', () => {
+    const hands = [
+      [5, 5, 5, 6, 6, 6, 7, 7],
+      [5, 5, 5, 6, 6, 6, 9, 9, 9, 16, 17],
+      [7, 7, 7, 8, 8, 8, 9, 9, 9, 11, 11, 11],
+      [6, 6, 6, 6, 9, 9, 9, 12, 12],
+      [8, 9, 10, 11, 12, 13, 13, 14, 14, 15],
+    ].map((ranks) => cards(ranks))
+    const dealt = [1, 2, 3, 4].flatMap((seed) => createGame(seed).hands)
+    const plays = [...hands, ...dealt].flatMap(generateLeads)
+    const shapes = new Map(plays.map((move) => [`${move.kind} ${move.length} ${move.weight}`, move]))
+    shapes.delete('rocket 1 17')
+    for (const toBeat of shapes.values()) {
+      for (const hand of [...hands, ...dealt]) {
         const considered = followMoves(countsOf(hand), toBeat).length > 0
-        expect(considered).toBe(legalMoves(hand, toBeat).length > 0)
+        expect(considered, `${toBeat.kind} ${toBeat.weight}`).toBe(legalMoves(hand, toBeat).length > 0)
       }
     }
+  })
+})
+
+describe('certain wins', () => {
+  const others: [number[], number[]] = [[5, 6, 8, 8, 9, 11, 13], [4, 7, 7, 10, 12, 14]]
+  const played = (state: GameState): GameState => {
+    const held = countsOf(state.hands.flat())
+    const playedPile = createDeck().filter(({ rank }) => held[rank]-- <= 0)
+    return { ...state, playedPile }
+  }
+  const mine = (hand: number[], toBeat?: number[]) =>
+    played(midHand({ hands: [hand, ...others], landlord: 0, turn: 0, ...(toBeat ? { toBeat: { ranks: toBeat, by: 1 } } : {}) }))
+
+  it.each([
+    ['leads the card nobody can beat first', [10, 17], undefined, [17]],
+    ['bombs, then goes out', [11, 11, 11, 11, 14], [16], [11, 11, 11, 11]],
+    ['uses the rocket to get the lead back', [15, 16, 17], [12, 12, 12, 5, 5], [16, 17]],
+    ['plans three turns ahead', [3, 15, 17], undefined, [15]],
+    ['goes out with matching wings', [5, 5, 5, 6, 6, 6, 7, 7], [3, 3, 3, 4, 4, 4, 9, 11], [5, 5, 5, 6, 6, 6, 7, 7]],
+  ])('%s', (_, hand, toBeat, answer) => {
+    const state = mine(hand, toBeat)
+    expect(ranksPlayed(state, 'normal')).toEqual(answer)
+    expect(ranksPlayed(state, 'hard')).toEqual(answer)
+    expect(hintsFor(viewFrom(state, 0)).plays[0].cards.map(({ rank }) => rank).sort((a, b) => a - b)).toEqual(answer)
   })
 })
 
