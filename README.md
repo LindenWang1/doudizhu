@@ -1,8 +1,8 @@
-# Dou Di Zhu: Fight the Landlord Against the Computer
+# Dou Di Zhu: Fight the Landlord
 
 A bilingual (English / 简体中文) version of **Dou Di Zhu (斗地主)**, China's favourite card game.
-One landlord plays alone against two farmers, and the first empty hand wins. You play against two
-computer players, entirely in the browser.
+One landlord plays alone against two farmers, and the first empty hand wins. Play
+against two computer players in the browser, or open a room and play with friends.
 
 *Linden Wang · 2026*
 
@@ -39,14 +39,32 @@ No level looks at cards it shouldn't see. Try a matchup with `npm run arena -- n
 - Three cloth colours, high contrast, reduced motion, sounds and spoken plays.
 - Your hand, scores and record stay in your browser.
 
-The rules are in [docs/rules.md](docs/rules.md). Online rooms with friends are planned. The prototype
-in `src/match` and `server` isn't connected to the game yet.
+The rules are in [docs/rules.md](docs/rules.md).
+
+## Playing with Friends
+
+One player opens a room and sends the link. Computer players can fill the empty seats, and a friend who
+arrives late takes over from one. If someone drops out, the computer plays their cards until they're back.
+
+The room server holds the cards. It shuffles with secure random numbers, checks every move against the
+rules and sends each player only their own hand, so a changed browser can't peek or cheat.
+
+The server is a Cloudflare Worker with one Durable Object per room, and it fits the free plan. To run your
+own:
+
+1. Put your game's address in `GAME_ORIGINS` in `wrangler.toml`.
+2. Run `npx wrangler login`, then `npm run rooms:deploy`. It prints the server's address.
+3. In the GitHub repo, open Settings, Secrets and variables, Actions, Variables. Add `ROOMS_URL` with that
+   address, then run the "website" workflow again.
+
+Until `ROOMS_URL` is set, the published game leaves out the "Play with friends" button.
 
 ## Quick Start
 
 ```bash
 npm install
 npm run dev
+npm run rooms   # in a second terminal, only for online rooms
 ```
 
 | Command | What it does |
@@ -54,6 +72,7 @@ npm run dev
 | `npm test` | Runs every test |
 | `npm run lint` | Lints, with a complexity limit of 10 per function |
 | `npm run build` | Checks types and builds to `dist` |
+| `npm run rooms:check` | Plays a hand on a running room server and tries to cheat |
 | `npm run arena -- hard normal 20` | Plays two computer levels against each other |
 
 ## Layout
@@ -63,6 +82,8 @@ npm run dev
 | `src/engine` | The rules, with no interface code. The website uses a copy of it. |
 | `src/ai` | The three computer levels and hints |
 | `src/game` | The table's state, settings, history, daily deal and sound |
+| `src/online` | Room rules, messages and the connection to a room |
+| `server` | The Cloudflare Worker that runs the rooms |
 | `src/ui` | Screens, cards and artwork |
 | `src/i18n` | All text in both languages |
 

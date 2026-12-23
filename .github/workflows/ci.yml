@@ -20,6 +20,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint                      # includes the complexity limit of 10
-      - run: npm test                          # rules, computer players, table, translations
+      - run: npm test                          # rules, computer players, table, online rooms, translations
       - run: npm run build
+      - name: Play a hand on the room server
+        run: |
+          npx wrangler dev --port 8787 &
+          curl --silent --fail --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8787/
+          npm run rooms:check
       - run: npm run arena -- normal easy 100  # quick look at the computer levels, printed in the log
