@@ -1,6 +1,9 @@
 import type { BidAction, DoubleAction, GameState, Seat, SeatAction } from '../engine/types.ts'
 import { EMOTE_IDS, type EmoteId } from '../game/emotes.ts'
 
+/** Goes up when messages change shape, so a page left open through an update is told to reload. */
+export const PROTOCOL = 1
+
 /** Levels quick enough for the room server to think through. */
 export const ONLINE_LEVELS = ['easy', 'normal'] as const
 export type OnlineLevel = (typeof ONLINE_LEVELS)[number]
@@ -26,7 +29,13 @@ export type Command =
   | { type: 'next_hand' }
   | { type: 'leave' }
 
-export type ClientMessage = { type: 'join'; name: string; key: string } | { type: 'emote'; id: EmoteId } | Command
+export type ClientMessage =
+  | { type: 'join'; version: typeof PROTOCOL; name: string; key: string }
+  | { type: 'emote'; id: EmoteId }
+  | Command
+
+/** Someone knocking with a page from another version of the game. */
+export type OutdatedJoin = { type: 'outdated' }
 
 export type SeatInRoom =
   | { kind: 'empty' }
@@ -47,11 +56,20 @@ export interface RoomView {
   scores: PerSeat<number>
   /** Hidden cards are blanks. Null while everyone is still in the lobby. */
   game: GameState | null
-  event: { id: number; seat: Seat; action: SeatAction } | null
+  /** The latest thing anyone did. `redealt` when it led to a new deal because nobody called. */
+  event: { id: number; seat: Seat; action: SeatAction; redealt?: boolean } | null
 }
 
 /** Reasons that end the connection for good. */
-export const FINAL_REFUSALS = ['no_room', 'room_full', 'bad_name', 'removed', 'opened_elsewhere'] as const
+export const FINAL_REFUSALS = [
+  'no_room',
+  'room_full',
+  'bad_name',
+  'removed',
+  'opened_elsewhere',
+  'update_needed',
+  'too_fast',
+] as const
 export type FinalRefusal = (typeof FINAL_REFUSALS)[number]
 
 export type ServerMessage =
@@ -125,10 +143,13 @@ function parseJson(text: string): unknown {
   }
 }
 
+const isOutdated = ({ type, version }: Fields) => type === 'join' && version !== PROTOCOL
+
 /** Reads what a browser sent. Anything unexpected comes back as null. */
-export function readClientMessage(data: unknown): ClientMessage | null {
+export function readClientMessage(data: unknown): ClientMessage | OutdatedJoin | null {
   if (typeof data !== 'string' || data.length > LONGEST_MESSAGE) return null
   const message = parseJson(data)
   if (!isObject(message) || typeof message.type !== 'string' || !Object.hasOwn(CHECKS, message.type)) return null
+  if (isOutdated(message)) return { type: 'outdated' }
   return CHECKS[message.type as ClientMessage['type']](message) ? (message as unknown as ClientMessage) : null
 }

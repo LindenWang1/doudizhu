@@ -199,6 +199,7 @@ export const zh: Copy = {
     back: '返回',
     connecting: '正在入座',
     reconnecting: '网络断了，正在帮你重新连上。',
+    stuck: '还是连不上房间。看看网络是否正常，我们会继续重试。',
     needName: '先起个名字，朋友才认得出你。',
     badCode: '房间号是六位字母和数字，比如 ABC234。',
     failures: {
@@ -211,6 +212,8 @@ export const zh: Copy = {
       bad_name: '这个名字不能用，换一个试试。',
       removed: '你已经不在这个房间了。想回来的话，跟房主说一声。',
       opened_elsewhere: '你在另一个标签页打开了这个房间，请到那边继续玩。',
+      update_needed: '游戏更新了，重新加载页面就能进房间。',
+      too_fast: '发送太频繁，房间断开了连接。重新加入就能接着玩。',
     },
     code: '房间号',
     invite: '复制邀请链接',

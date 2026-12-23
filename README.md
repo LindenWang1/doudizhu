@@ -47,10 +47,14 @@ The rules are in [docs/rules.md](docs/rules.md).
 ## Playing with Friends
 
 One player opens a room and sends the link. Computer players can fill the empty seats, and a friend who
-arrives late takes over from one. If someone drops out, the computer plays their cards until they're back.
+arrives late takes over from one, along with its cards and its points. If someone drops out, the computer plays their cards until they're back.
 
 The room server holds the cards. It shuffles with secure random numbers, checks every move against the
-rules and sends each player only their own hand, so a changed browser can't peek or cheat.
+rules and sends each player only their own hand, so a changed browser can't peek or cheat. It hangs up on connections that flood it or
+never say who they are, and asks pages from an older version to reload.
+
+When you change the messages in `src/online/protocol.ts`, raise `PROTOCOL`. When you change the shape of a
+stored `Room`, raise `ROOM_FORMAT`.
 
 The server is a Cloudflare Worker with one Durable Object per room, and it fits the free plan. To run your
 own:

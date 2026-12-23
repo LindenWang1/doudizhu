@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { cleanName, isRoomCode, readClientMessage } from './protocol'
+import { cleanName, isRoomCode, PROTOCOL, readClientMessage } from './protocol'
 
 const read = (message: unknown) => readClientMessage(JSON.stringify(message))
 
 describe('reading messages', () => {
   it('accepts what the game sends', () => {
     const messages = [
-      { type: 'join', name: 'Mei', key: 'a'.repeat(32) },
+      { type: 'join', version: PROTOCOL, name: 'Mei', key: 'a'.repeat(32) },
       { type: 'seat_computer', seat: 1, level: 'easy' },
       { type: 'options', options: { turnSeconds: 30, allowDouble: true } },
       { type: 'act', turnId: 4, move: { type: 'pass' } },
@@ -17,12 +17,17 @@ describe('reading messages', () => {
     for (const message of messages) expect(read(message)).toEqual(message)
   })
 
+  it('spots a page from another version, whatever else it sends', () => {
+    expect(read({ type: 'join', name: 'Mei', key: 'a'.repeat(32) })).toEqual({ type: 'outdated' })
+    expect(read({ type: 'join', version: PROTOCOL + 1, player: 'Mei' })).toEqual({ type: 'outdated' })
+  })
+
   it('turns away anything else', () => {
     const messages = [
       null,
       [],
       { type: 'constructor' },
-      { type: 'join', name: 'Mei', key: 'short' },
+      { type: 'join', version: PROTOCOL, name: 'Mei', key: 'short' },
       { type: 'seat_computer', seat: 0, level: 'easy' },
       { type: 'seat_computer', seat: 1, level: 'hard' },
       { type: 'options', options: { turnSeconds: 1, allowDouble: true } },

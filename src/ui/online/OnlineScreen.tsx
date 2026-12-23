@@ -17,6 +17,15 @@ interface OnlineScreenProps {
   onOpen: (panel: 'rules' | 'settings') => void
 }
 
+/** What to do with the remembered room once it turns you away. Without a note here, it's forgotten. */
+const AFTER_REFUSAL: Partial<Record<FinalRefusal, () => void>> = {
+  // The other tab is still in the room, and needs it remembered to survive a reload.
+  opened_elsewhere: clearAddress,
+  // Your seat is still yours, one reload or one tap away.
+  update_needed: () => {},
+  too_fast: () => {},
+}
+
 function LostLine({ link }: { link: Link }) {
   const { online } = useCopy()
   return (
@@ -25,6 +34,7 @@ function LostLine({ link }: { link: Link }) {
       className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-control bg-card-face text-center text-small font-medium text-card-ink shadow-panel not-empty:px-4 not-empty:py-2"
     >
       {link === 'lost' && online.reconnecting}
+      {link === 'stuck' && online.stuck}
     </p>
   )
 }
@@ -51,11 +61,11 @@ function InRoom({ code, name, settings, onSettings, onOpen, onLeave, onRefused }
 
   return (
     <>
-      <LostLine link={link} />
+      {(room || link !== 'stuck') && <LostLine link={link} />}
       {!room && (
         <RoomShell onBack={leave}>
           <p role="status" className="text-lead text-text-muted">
-            {online.connecting}
+            {link === 'stuck' ? online.stuck : online.connecting}
           </p>
         </RoomShell>
       )}
@@ -83,7 +93,6 @@ function roomToResume(name: string): string | null {
 }
 
 export function OnlineScreen({ settings, onSettings, onHome, onOpen }: OnlineScreenProps) {
-  const { online } = useCopy()
   const savedName = settings.names[0]
   const [inside, setInside] = useState(() => roomToResume(savedName))
   const [refusal, setRefusal] = useState<FinalRefusal | null>(null)
@@ -101,9 +110,8 @@ export function OnlineScreen({ settings, onSettings, onHome, onOpen }: OnlineScr
           onHome()
         }}
         onRefused={(reason) => {
-          // The other tab is still in the room, and needs it remembered to survive a reload.
-          if (reason === 'opened_elsewhere') clearAddress()
-          else forgetRoom()
+          const tidy = AFTER_REFUSAL[reason] ?? forgetRoom
+          tidy()
           setRefusal(reason)
           setInside(null)
         }}
@@ -115,7 +123,7 @@ export function OnlineScreen({ settings, onSettings, onHome, onOpen }: OnlineScr
       invitedTo={codeInAddress()}
       name={savedName}
       onName={(name) => onSettings({ names: [name, settings.names[1], settings.names[2]] })}
-      refusal={refusal && online.refusals[refusal]}
+      refusal={refusal}
       onEnter={(code) => {
         rememberRoom(code)
         setInside(code)

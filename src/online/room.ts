@@ -32,7 +32,13 @@ interface Person {
 
 type Occupant = Person | { kind: 'computer'; level: OnlineLevel } | null
 
+/** Goes up when a stored room changes shape. Rooms from before the change are closed, not misread. */
+const ROOM_FORMAT = 1
+
+export const isReadable = (room: Room) => room.format === ROOM_FORMAT
+
 export interface Room {
+  format: number
   code: string
   occupants: PerSeat<Occupant>
   options: RoomOptions
@@ -59,6 +65,7 @@ export interface Table {
 const NOBODY_READY: PerSeat<boolean> = [false, false, false]
 
 export const createRoom = (code: string, now: number): Room => ({
+  format: ROOM_FORMAT,
   code,
   occupants: [null, null, null],
   options: { turnSeconds: 60, allowDouble: false },
@@ -150,13 +157,14 @@ function play(room: Room, seat: Seat, intent: SeatIntent, table: Table): Room {
   const before = room.game!
   const game = attempt(before, seat, intent)
   if (!game) return room
-  if (nobodyCalled(before, game)) return dealHand(room, table)
+  const event = { id: (room.event?.id ?? 0) + 1, seat, action: intent.action }
+  if (nobodyCalled(before, game)) return { ...dealHand(room, table), event: { ...event, redealt: true } }
   return {
     ...room,
     game,
     turnId: room.turnId + 1,
     turnStartedAt: table.now,
-    event: { id: (room.event?.id ?? 0) + 1, seat, action: intent.action },
+    event,
     scores: room.scores.map((score, index) => score + (game.phase === 'over' ? game.scores[index] : 0)) as PerSeat<number>,
   }
 }
@@ -179,6 +187,9 @@ type Handler<Type extends Command['type']> = (
 
 const inLobby = (room: Room, seat: Seat) => room.game === null && hostOf(room) === seat
 
+const isSameOptions = (one: RoomOptions, other: RoomOptions) =>
+  one.turnSeconds === other.turnSeconds && one.allowDouble === other.allowDouble
+
 /** Mid-hand, a computer takes over the cards of whoever goes. */
 const vacate = (room: Room, seat: Seat) =>
   withOccupant(room, seat, room.game ? { kind: 'computer', level: STAND_IN } : null)
@@ -186,12 +197,13 @@ const vacate = (room: Room, seat: Seat) =>
 const HANDLERS: { [Type in Command['type']]: Handler<Type> } = {
   seat_computer(room, seat, { seat: relative, level }) {
     const target = seatAt(seat, relative)
-    if (!inLobby(room, seat) || room.occupants[target]?.kind === 'person') return room
+    const current = room.occupants[target]
+    if (!inLobby(room, seat) || current?.kind === 'person' || current?.level === level) return room
     return withOccupant(room, target, { kind: 'computer', level })
   },
   clear_seat: (room, seat, command) => (inLobby(room, seat) ? vacate(room, seatAt(seat, command.seat)) : room),
   options: (room, seat, { options }) =>
-    inLobby(room, seat)
+    inLobby(room, seat) && !isSameOptions(room.options, options)
       ? { ...room, options: { turnSeconds: options.turnSeconds, allowDouble: options.allowDouble } }
       : room,
   start: (room, seat, _command, table) =>
@@ -202,7 +214,7 @@ const HANDLERS: { [Type in Command['type']]: Handler<Type> } = {
     return intent ? play(room, seat, intent, table) : room
   },
   next_hand: (room, seat, _command, { now }) =>
-    room.game?.phase === 'over'
+    room.game?.phase === 'over' && !room.ready[seat]
       ? { ...room, ready: replaceAt(room.ready, seat, true), firstReadyAt: room.firstReadyAt ?? now }
       : room,
   leave: (room, seat) => vacate(room, seat),
@@ -245,15 +257,17 @@ export const seatOfKey = ({ occupants }: Room, keyHash: string) =>
 const openSeat = ({ occupants }: Room) =>
   SEATS.find((seat) => occupants[seat] === null) ?? SEATS.find((seat) => occupants[seat]?.kind === 'computer') ?? null
 
-/** Sits someone down, or puts them back in the seat they had. Null when the room is full. */
+/**
+ * Sits someone down, or puts them back in the seat they had. Null when the room is full.
+ * A seat's points stay with it, so the three totals always add up to zero.
+ */
 export function takeSeat(room: Room, who: { name: string; keyHash: string }, table: Table): { room: Room; seat: Seat } | null {
   const oldSeat = seatOfKey(room, who.keyHash)
   const seat = oldSeat ?? openSeat(room)
   if (seat === null) return null
   const joinedAt = oldSeat === null ? table.now : (room.occupants[oldSeat] as Person).joinedAt
   const seated = withOccupant(room, seat, { kind: 'person', ...who, joinedAt, awaySince: null })
-  const scores = oldSeat === null ? replaceAt(seated.scores, seat, 0) : seated.scores
-  return { room: settle({ ...seated, scores }, table), seat }
+  return { room: settle(seated, table), seat }
 }
 
 export function markAway(room: Room, seat: Seat, table: Table): Room {
@@ -296,6 +310,7 @@ export function wake(room: Room, table: Table): Room {
   if (room.emptySince !== null) return room
   if (isPlaying(room)) return table.now >= moveDueAt(room) ? playForSeat(room, table) : room
   if (room.game) return dealWhenReady(room, table)
+  if (!room.occupants.some((occupant) => isLongGone(occupant, table.now))) return room
   return {
     ...room,
     occupants: room.occupants.map((occupant) => (isLongGone(occupant, table.now) ? null : occupant)) as Room['occupants'],

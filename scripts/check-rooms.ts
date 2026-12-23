@@ -2,15 +2,27 @@
 import assert from 'node:assert/strict'
 import { chooseIntent } from '../src/ai/players.ts'
 import { viewFrom, type SeatIntent } from '../src/engine/index.ts'
-import type { ClientMessage, OnlineMove, RoomView, ServerMessage } from '../src/online/protocol.ts'
+import { PROTOCOL, type ClientMessage, type OnlineMove, type RoomView, type ServerMessage } from '../src/online/protocol.ts'
 
 const server = process.argv[2] ?? 'http://localhost:8787'
 const origin = process.argv[3] ?? 'http://localhost:3219'
-const PATIENCE = 10_000
+const PATIENCE = 15_000
 
 type NodeWebSocket = new (url: string, options: { headers: Record<string, string> }) => WebSocket
 
 const newKey = () => crypto.randomUUID().replaceAll('-', '')
+
+/** A bare connection that says only what it's told to. */
+function knock(code: string) {
+  const url = `${server.replace(/^http/, 'ws')}/rooms/${code}`
+  const socket = new (WebSocket as unknown as NodeWebSocket)(url, { headers: { Origin: origin } })
+  const heard = { refusal: null as string | null }
+  socket.addEventListener('message', ({ data }) => {
+    const message = JSON.parse(data as string) as ServerMessage
+    if (message.type === 'refused') heard.refusal = message.reason
+  })
+  return { socket, heard }
+}
 
 class Player {
   view: RoomView | null = null
@@ -23,9 +35,8 @@ class Player {
   constructor(code: string, name: string, key = newKey()) {
     this.name = name
     this.key = key
-    const url = `${server.replace(/^http/, 'ws')}/rooms/${code}`
-    this.socket = new (WebSocket as unknown as NodeWebSocket)(url, { headers: { Origin: origin } })
-    this.socket.onopen = () => this.send({ type: 'join', name, key })
+    this.socket = knock(code).socket
+    this.socket.onopen = () => this.send({ type: 'join', version: PROTOCOL, name, key })
     this.socket.onmessage = ({ data }) => this.receive(JSON.parse(data as string) as ServerMessage)
   }
 
@@ -123,6 +134,23 @@ async function checkReconnecting(code: string, players: Player[]) {
   return [secondTab, bo, players[2]]
 }
 
+async function checkUnwelcome() {
+  const code = await openRoom()
+  const silent = knock(code)
+  const older = knock(code)
+  older.socket.onopen = () => older.socket.send(JSON.stringify({ type: 'join', name: 'Old', key: newKey() }))
+  await until('a page from an older version to be told to reload', () => older.heard.refusal === 'update_needed')
+  const flooder = new Player(code, 'Flo')
+  await until('Flo to sit down', () => flooder.view)
+  for (let sent = 0; sent < 100; sent++) flooder.send({ type: 'start' })
+  await until('a flood to be cut off', () => flooder.refusal === 'too_fast')
+  const back = new Player(code, 'Flo', flooder.key)
+  await until('Flo to get the seat back', () => back.view)
+  await until('a connection that never says who it is to be dropped', () => silent.socket.readyState >= WebSocket.CLOSING)
+  assert(back.view!.seats[0].kind === 'person' && back.refusal === null)
+  back.socket.close()
+}
+
 async function checkComputers() {
   const host = new Player(await openRoom(), 'Solo')
   await until('the host to sit down', () => host.view)
@@ -141,6 +169,7 @@ async function checkComputers() {
 
 const started = performance.now()
 await checkFrontDoor()
+const unwelcome = checkUnwelcome()
 const code = await openRoom()
 let players = await seatThree(code)
 players[1].send({ type: 'start' })
@@ -157,6 +186,7 @@ await until('the next hand', () => players.every(({ view }) => view!.game!.phase
 players[2].send({ type: 'leave' })
 await until('a computer to take the empty seat', () => players[0].view!.seats.some(({ kind }) => kind === 'computer'))
 await checkComputers()
+await unwelcome
 players.forEach(({ socket }) => socket.close())
 console.log(`Rooms work: ${turns} turns, points ${totals.join(', ')}, ${((performance.now() - started) / 1000).toFixed(1)} s`)
 process.exit(0)

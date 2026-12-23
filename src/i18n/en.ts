@@ -201,6 +201,7 @@ export const en = {
     back: 'Back',
     connecting: 'Finding your seat',
     reconnecting: 'You’ve lost the connection. We’ll keep trying to get you back in.',
+    stuck: 'We still can’t reach the room. Check your internet connection while we keep trying.',
     needName: 'Add a name so your friends know who’s who.',
     badCode: 'A room code has six letters and numbers, like ABC234.',
     failures: {
@@ -213,6 +214,8 @@ export const en = {
       bad_name: 'That name can’t be used. Try a different one.',
       removed: 'You’re no longer in that room. Ask the host if you’d like to come back.',
       opened_elsewhere: 'You opened this room in another tab, so you’re playing there now.',
+      update_needed: 'The game has been updated since you opened this page. Reload it and you can go straight in.',
+      too_fast: 'Your browser sent too much at once, so the room let go. Join again to carry on.',
     },
     code: 'Room code',
     invite: 'Copy invite link',

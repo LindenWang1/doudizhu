@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useCopy } from '../../i18n'
-import { cleanName, NAME_LENGTH } from '../../online/protocol'
+import { cleanName, NAME_LENGTH, type FinalRefusal } from '../../online/protocol'
 import { openRoom } from '../../online/roomConnection'
 import { codeFrom } from '../../online/roomLink'
 import { Button } from '../kit/Button'
@@ -13,7 +13,7 @@ interface DoorProps {
   name: string
   onName: (name: string) => void
   /** Why you are standing outside again, if a room turned you away. */
-  refusal: string | null
+  refusal: FinalRefusal | null
   onEnter: (code: string) => void
   onBack: () => void
 }
@@ -30,11 +30,11 @@ function ProblemLine({ id, problem, field }: { id: string; problem: Problem | nu
 
 /** Where you say who you are, then open a room or walk into a friend's. */
 export function Door({ invitedTo, name, onName, refusal, onEnter, onBack }: DoorProps) {
-  const { online } = useCopy()
+  const { online, crash } = useCopy()
   const id = useId()
   const [codeText, setCodeText] = useState('')
   const [opening, setOpening] = useState(false)
-  const [problem, setProblem] = useState<Problem | null>(refusal ? { field: 'room', text: refusal } : null)
+  const [problem, setProblem] = useState<Problem | null>(refusal ? { field: 'room', text: online.refusals[refusal] } : null)
 
   function stop(field: 'name' | 'code', text: string) {
     setProblem({ field, text })
@@ -95,6 +95,11 @@ export function Door({ invitedTo, name, onName, refusal, onEnter, onBack }: Door
               {invitedTo ? online.joinRoom(invitedTo) : online.open}
             </Button>
             <ProblemLine id={`${id}-room-problem`} problem={problem} field="room" />
+            {refusal === 'update_needed' && (
+              <Button className="mt-3 w-full" onClick={() => location.reload()}>
+                {crash.reload}
+              </Button>
+            )}
           </form>
           {invitedTo ? (
             <Button disabled={opening} onClick={open}>

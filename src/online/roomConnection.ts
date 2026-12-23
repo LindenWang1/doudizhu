@@ -1,4 +1,4 @@
-import { PING, PONG, type ClientMessage, type FinalRefusal, type ServerMessage } from './protocol.ts'
+import { PING, PONG, PROTOCOL, type ClientMessage, type FinalRefusal, type ServerMessage } from './protocol.ts'
 
 /** Where rooms live. Empty when this copy of the game was built without them. */
 const ROOMS_URL: string = import.meta.env.VITE_ROOMS_URL ?? (import.meta.env.DEV ? 'http://localhost:8787' : '')
@@ -17,7 +17,8 @@ export async function openRoom(): Promise<{ code: string } | { failure: OpenFail
   }
 }
 
-export type Link = 'connecting' | 'open' | 'lost'
+/** `stuck` is lost for long enough that waiting may not be the answer. */
+export type Link = 'connecting' | 'open' | 'lost' | 'stuck'
 
 interface Listener {
   onMessage: (message: Exclude<ServerMessage, { type: 'refused' }>) => void
@@ -26,6 +27,7 @@ interface Listener {
 }
 
 const RETRY_WAITS = [300, 1000, 2000, 4000, 8000]
+const STUCK_AFTER = 4
 const PING_EVERY = 15_000
 const SILENCE_LIMIT = 35_000
 
@@ -63,9 +65,11 @@ export function connectToRoom(code: string, who: { name: string; key: string }, 
   function dropped(from: WebSocket) {
     if (finished || from !== socket) return
     socket = null
-    listener.onLink('lost')
+    const wait = RETRY_WAITS[Math.min(failures, RETRY_WAITS.length - 1)]
+    failures += 1
+    listener.onLink(failures < STUCK_AFTER ? 'lost' : 'stuck')
     clearTimeout(retry)
-    retry = setTimeout(dial, RETRY_WAITS[Math.min(failures++, RETRY_WAITS.length - 1)])
+    retry = setTimeout(dial, wait)
   }
 
   function dial() {
@@ -73,7 +77,7 @@ export function connectToRoom(code: string, who: { name: string; key: string }, 
     socket = next
     lastHeard = Date.now()
     next.onopen = () => {
-      next.send(JSON.stringify({ type: 'join', ...who } satisfies ClientMessage))
+      next.send(JSON.stringify({ type: 'join', version: PROTOCOL, ...who } satisfies ClientMessage))
       listener.onLink('open')
     }
     next.onmessage = ({ data }) => next === socket && !finished && receive(data as string)

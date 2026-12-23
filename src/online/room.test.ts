@@ -78,6 +78,13 @@ describe('the lobby', () => {
     expect(room.game?.phase).toBe('call')
   })
 
+  it('changes nothing when a setting is sent again', () => {
+    const room = sit(createRoom('ABC234', 0), 'Ann', 0)
+    expect(send(room, 0, { type: 'options', options: { ...room.options } })).toBe(room)
+    const seated = send(room, 0, { type: 'seat_computer', seat: 1, level: 'easy' })
+    expect(send(seated, 0, { type: 'seat_computer', seat: 1, level: 'easy' })).toBe(seated)
+  })
+
   it('passes the room on when the host drops out and back when they return', () => {
     const dropped = markAway(fullRoom(), 0, tableAt(50))
     expect(hostOf(dropped)).toBe(1)
@@ -179,6 +186,8 @@ describe('moves', () => {
     expect(redealt.handId).toBe(room.handId + 1)
     expect(redealt.game!.hands).not.toEqual(room.game!.hands)
     expect(redealt.game!.turn).not.toBe(room.game!.turn)
+    expect(redealt.event).toMatchObject({ action: { type: 'pass_call' }, redealt: true })
+    expect(send(redealt, redealt.game!.turn, { type: 'act', turnId: redealt.turnId, move: { type: 'call' } }).event!.redealt).toBeUndefined()
   })
 })
 
@@ -225,6 +234,13 @@ describe('after a hand', () => {
     const { scores, game } = finished()
     expect(scores).toEqual(game!.scores)
     expect(scores.reduce((sum, score) => sum + score)).toBe(0)
+  })
+
+  it('keeps the totals level when a friend takes over from a computer', () => {
+    const played = playOut(oneOnlineHand())
+    const joined = sit(played, 'Bo', 5000)
+    expect(joined.occupants[1]).toMatchObject({ kind: 'person', name: 'Bo' })
+    expect(joined.scores).toEqual(played.scores)
   })
 
   it('deals the next hand once everyone here is ready', () => {
