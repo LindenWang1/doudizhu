@@ -1,5 +1,6 @@
 import type { Card, Combo, ComboKind, Difficulty, SelectionProblem, SeatAction } from '../engine'
 import { rankLabel } from '../engine/deck'
+import type { CoachLine } from '../game/coach'
 
 const SUITS: Record<Card['suit'], string> = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs', J: 'joker' }
 
@@ -37,6 +38,28 @@ const PROBLEMS: Record<SelectionProblem, string> = {
   too_low: 'That’s the right shape, but it’s too low.',
 }
 
+const COACH: Record<CoachLine, string> = {
+  call: 'You have a strong hand here, so call. The landlord gets three more cards and plays first, but plays alone.',
+  grab: 'Someone called first. Grab it to be the landlord yourself. The stake doubles.',
+  pass: 'You could beat this, but it would cost you something better. Pass and wait for a cheaper chance.',
+  passToPartner: 'Your partner is winning this round, and you win together. Let them have it.',
+  finish: 'That’s your whole hand in one play. Put it down and you win.',
+  single: 'One card at a time works too. Keep your low ones moving, because they’re the hardest to get rid of later.',
+  pair: 'Two of the same rank is a pair. Only a higher pair or a bomb can beat it.',
+  triple: 'Three of a kind can go down alone. The others need a higher three.',
+  triple_single: 'Three of a kind can carry one extra card. It’s a handy way to lose a low one.',
+  triple_pair: 'Three of a kind can carry a pair instead of a single card.',
+  straight: 'Five or more ranks in a row make a straight. It clears a lot of cards, and few hands can answer it.',
+  pair_chain: 'Three or more pairs in a row go down together. Hardly anyone can match that.',
+  airplane: 'Two threes in a row make an airplane.',
+  airplane_singles: 'Two threes in a row make an airplane, and each three can carry a card.',
+  airplane_pairs: 'Two threes in a row make an airplane, and each three can carry a pair.',
+  four_two_singles: 'Four of a kind can carry two other cards. That way it isn’t a bomb.',
+  four_two_pairs: 'Four of a kind can carry two pairs. That way it isn’t a bomb.',
+  bomb: 'Four of a kind is a bomb. It beats any other shape and doubles the stake.',
+  rocket: 'Both jokers together are the rocket. Nothing beats it, so you get to lead next.',
+}
+
 const cardName = (card: Card) => {
   if (card.rank === 17) return 'big joker'
   if (card.rank === 16) return 'small joker'
@@ -61,7 +84,9 @@ export const en = {
     dailyWaiting: 'Everyone gets the same cards. See how you do.',
     dailyDone: (points: string) => `You scored ${points} today. Play it again for fun.`,
     level: 'How tough should they be?',
-    website: 'Learn to play',
+    guided: 'Teach me as I play',
+    dailyUnderway: 'You’re partway through. Pick up where you left off.',
+    name: 'Dou Di Zhu, or Fight the Landlord',
     friends: 'Play with friends',
   },
   levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' } satisfies Record<Difficulty, string>,
@@ -86,7 +111,6 @@ export const en = {
     unseenRank: (rank: string, count: number) => `${rank}: ${count}`,
     hand: 'Your hand',
     openHand: (name: string) => `${name}’s open hand`,
-    daily: 'Today’s deal',
     away: 'Away',
   },
   actions: {
@@ -107,6 +131,7 @@ export const en = {
     groupLeft: 'Move group left',
     groupRight: 'Move group right',
     takeBack: 'Take back',
+    leave: 'Leave',
     react: 'React',
     rules: 'Rules',
     settings: 'Settings',
@@ -124,6 +149,8 @@ export const en = {
     passLooksBetter: 'You can beat it, but passing looks better.',
     kittyYours: 'You’re the landlord, so the kitty is yours. You lead.',
   },
+  coach: COACH,
+  redealt: 'Nobody called, so here’s a new deal.',
   problems: PROBLEMS,
   tips: {
     call: 'The landlord takes three extra cards and plays alone against the other two. Call when you hold twos, jokers or a bomb.',
@@ -139,23 +166,23 @@ export const en = {
       ? `${name}: ${COMBOS[action.combo.kind]}, ${action.combo.cards.map(cardName).join(', ')}`
       : `${name}: ${ACTIONS[action.type]}`,
   card: cardName,
-  combo: (combo: Combo) => COMBOS[combo.kind],
   comboNoArticle: (combo: Combo) => COMBOS[combo.kind].replace(/^(an?|the) /, ''),
   moments: { bomb: 'Bomb', rocket: 'Rocket' },
 
   result: {
     won: 'You won',
     lost: 'You lost',
-    landlordWon: 'The landlord got away with it.',
-    farmersWon: 'The farmers beat the landlord.',
-    base: 'Base',
+    wonAlone: 'You took on both farmers and beat them.',
+    wonTogether: (partner: string) => `You and ${partner} beat the landlord.`,
+    lostAlone: 'A farmer ran out of cards before you did.',
+    lostTogether: (landlord: string) => `${landlord} was the landlord and went out first.`,
+    wentOutWith: 'Went out with',
+    nextLevel: 'How tough should the next hand be?',
     grabs: (count: number) => (count === 1 ? '1 grab' : `${count} grabs`),
     doubles: (count: number) => (count === 1 ? '1 double' : `${count} doubles`),
     bombs: (count: number) => (count === 1 ? '1 bomb' : `${count} bombs`),
     spring: 'Spring: the farmers never played',
-    anti: 'Counter-spring: the landlord only led once',
-    total: 'Stake',
-    left: 'Left in hand',
+    anti: 'Counter-spring: the landlord only played once',
     again: 'Next hand',
     same: 'Play these cards again',
     share: 'Copy your result',
@@ -213,6 +240,13 @@ export const en = {
     seconds: (seconds: number) => `${seconds}s`,
   },
 
+  crash: {
+    title: 'The table fell over',
+    body: 'Something went wrong and the game had to stop. Reload to carry on. If that doesn’t help, start with a fresh table, which drops the hand you were playing and keeps your record.',
+    reload: 'Reload the game',
+    fresh: 'Start with a fresh table',
+  },
+
   settings: {
     title: 'Settings',
     game: 'The game',
@@ -226,6 +260,7 @@ export const en = {
     allowDouble: 'Offer to double after bidding',
     openHand: 'Landlord plays with an open hand',
     takeBacks: 'Let me take back a turn',
+    autoPass: 'Pass for me when nothing beats the table',
     cloth: 'Tablecloth',
     cloths: { indigo: 'Indigo', tea: 'Tea green', madder: 'Madder red' },
     sound: 'Sounds',

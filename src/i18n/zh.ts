@@ -31,6 +31,28 @@ const ACTIONS: Record<Exclude<SeatAction['type'], 'play'>, string> = {
   pass: '不出',
 }
 
+const COACH: Copy['coach'] = {
+  call: '这手牌不错，叫地主吧。地主多拿三张牌，还能先出，不过要一个人打两个。',
+  grab: '有人先叫了。抢过来，地主就是你，倍数翻一倍。',
+  pass: '压得过，但会拆掉更好的牌。先不出，等更划算的机会。',
+  passToPartner: '这一轮队友最大，你们是一边的，让队友走。',
+  finish: '剩下的牌一手就能出完，打出去就赢了。',
+  single: '单张也可以出。小牌越到后面越难走，有机会就先出掉。',
+  pair: '两张一样的是对子，只有更大的对子或炸弹能压。',
+  triple: '三张一样的可以单独出，别人要用更大的三张来压。',
+  triple_single: '三张可以带一张单牌，正好把小牌带走。',
+  triple_pair: '三张也可以带一个对子。',
+  straight: '五张以上点数相连就是顺子。一次走好几张，别人也很难压。',
+  pair_chain: '三对以上相连的对子可以一起出，很少有人接得上。',
+  airplane: '两个相连的三张叫飞机。',
+  airplane_singles: '两个相连的三张叫飞机，每个三张还能带一张单牌。',
+  airplane_pairs: '两个相连的三张叫飞机，每个三张还能带一个对子。',
+  four_two_singles: '四张一样的可以带两张单牌，这样出就不算炸弹。',
+  four_two_pairs: '四张一样的可以带两个对子，这样出就不算炸弹。',
+  bomb: '四张一样的是炸弹，能压其他牌型，倍数翻一倍。',
+  rocket: '大小王一起是火箭，谁都压不了，下一手还是你先出。',
+}
+
 const cardName = (card: Card) => {
   if (card.rank === 17) return '大王'
   if (card.rank === 16) return '小王'
@@ -55,7 +77,9 @@ export const zh: Copy = {
     dailyWaiting: '今天大家拿到的牌都一样，来试试手气。',
     dailyDone: (points) => `今天得了 ${points} 分，还可以再玩一遍。`,
     level: '对手要多厉害？',
-    website: '学玩法',
+    guided: '边打边学',
+    dailyUnderway: '这局还没打完，接着打吧。',
+    name: '斗地主',
     friends: '和朋友玩',
   },
   levels: { easy: '简单', normal: '普通', hard: '困难' },
@@ -80,7 +104,6 @@ export const zh: Copy = {
     unseenRank: (rank, count) => `${rank}：${count} 张`,
     hand: '你的手牌',
     openHand: (name) => `${name}的明牌`,
-    daily: '今日牌局',
     away: '离线',
   },
   actions: {
@@ -101,6 +124,7 @@ export const zh: Copy = {
     groupLeft: '整组左移',
     groupRight: '整组右移',
     takeBack: '悔牌',
+    leave: '离开',
     react: '表情',
     rules: '规则',
     settings: '设置',
@@ -118,6 +142,8 @@ export const zh: Copy = {
     passLooksBetter: '压得过，不过这手不出更好。',
     kittyYours: '你是地主，底牌归你，你先出。',
   },
+  coach: COACH,
+  redealt: '没人叫地主，重新发牌。',
   problems: {
     empty: '先选几张牌。',
     not_a_shape: '这几张牌凑不成牌型。',
@@ -138,23 +164,23 @@ export const zh: Copy = {
       ? `${name}：${comboName(action.combo)}，${action.combo.cards.map(cardName).join('、')}`
       : `${name}：${ACTIONS[action.type]}`,
   card: cardName,
-  combo: comboName,
   comboNoArticle: comboName,
   moments: { bomb: '炸弹', rocket: '火箭' },
 
   result: {
     won: '你赢了',
     lost: '你输了',
-    landlordWon: '地主先出完了牌。',
-    farmersWon: '农民斗倒了地主。',
-    base: '底分',
+    wonAlone: '你一个人赢了两个农民。',
+    wonTogether: (partner) => `你和${partner}斗倒了地主。`,
+    lostAlone: '农民先出完了牌。',
+    lostTogether: (landlord) => `地主${landlord}先出完了牌。`,
+    wentOutWith: '最后一手',
+    nextLevel: '下一局要多厉害？',
     grabs: (count) => `抢地主 ${count} 次`,
     doubles: (count) => `加倍 ${count} 次`,
     bombs: (count) => `炸弹 ${count} 个`,
     spring: '春天：农民一张没出',
     anti: '反春天：地主只出了第一手',
-    total: '倍数',
-    left: '剩下的牌',
     again: '下一局',
     same: '这副牌再来一次',
     share: '复制战绩',
@@ -212,6 +238,13 @@ export const zh: Copy = {
     seconds: (seconds) => `${seconds} 秒`,
   },
 
+  crash: {
+    title: '牌桌出了点问题',
+    body: '游戏出错停住了，重新加载就能接着玩。要是还不行，就换张新牌桌：没打完的这局会丢掉，战绩还在。',
+    reload: '重新加载',
+    fresh: '换张新牌桌',
+  },
+
   settings: {
     title: '设置',
     game: '对局',
@@ -225,6 +258,7 @@ export const zh: Copy = {
     allowDouble: '叫抢之后可以加倍',
     openHand: '地主明牌',
     takeBacks: '允许悔牌',
+    autoPass: '要不起时自动不出',
     cloth: '桌布',
     cloths: { indigo: '靛蓝', tea: '茶绿', madder: '茜红' },
     sound: '音效',

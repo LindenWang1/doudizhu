@@ -121,7 +121,7 @@ export function Hand({ hand, yourTurn, dragSelect }: HandProps) {
       {...handlers}
     >
       {rowsOf(slots, narrow).map((row, rowIndex) => (
-        <div key={rowIndex} className={`flex w-full justify-center px-2 ${rowIndex > 0 ? '-mt-6' : ''}`}>
+        <div key={rowIndex} className={`flex w-full justify-center px-2 ${rowIndex > 0 ? '-mt-6 cramped:-mt-9' : ''}`}>
           {row.map(({ card, startsGroup }, index) => (
             <motion.button
               key={card.id}

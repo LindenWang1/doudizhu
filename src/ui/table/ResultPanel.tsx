@@ -1,12 +1,13 @@
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { SEATS, type GameState, type Seat } from '../../engine'
+import { partnerOf, SEATS, type Difficulty, type GameState, type Seat } from '../../engine'
 import { HUMAN } from '../../game/table'
 import { useCopy, type Copy } from '../../i18n'
 import { StampMark } from '../art/StampMark'
 import { CardRow } from '../cards/PlayingCard'
 import { Button } from '../kit/Button'
+import { Choice } from '../kit/Choice'
 import { MOVE } from './motion'
 
 /** Everything that raised the stake, in the order it happened. */
@@ -20,12 +21,33 @@ function stakeReasons(game: GameState, { result }: Copy): string[] {
   ].filter((reason) => reason !== false)
 }
 
+/** How it went, told from your side of the table. */
+function summaryOf(game: GameState, nameOf: (seat: Seat) => string, { result }: Copy): string {
+  const won = game.scores[HUMAN] > 0
+  const partner = partnerOf(game, HUMAN)
+  if (partner === null) return won ? result.wonAlone : result.lostAlone
+  return won ? result.wonTogether(nameOf(partner)) : result.lostTogether(nameOf(game.bid.landlord!))
+}
+
+/** The last play for whoever went out, and what everyone else was left holding. */
+function LastCards({ game, seat }: { game: GameState; seat: Seat }) {
+  const { result } = useCopy()
+  const action = game.seatActions[seat]
+  const wentOut = game.hands[seat].length === 0
+  const cards = wentOut && action?.type === 'play' ? action.combo.cards : game.hands[seat]
+  return (
+    <span className="col-span-2 flex min-w-0 items-center gap-3">
+      {wentOut && <span className="shrink-0 text-caption text-text-muted short:sr-only">{result.wentOutWith}</span>}
+      <CardRow cards={cards} size="xs" />
+    </span>
+  )
+}
+
 function SeatRow({ game, seat, name }: { game: GameState; seat: Seat; name: string }) {
   const { table, signed } = useCopy()
   const isLandlord = game.bid.landlord === seat
-  const cards = game.hands[seat]
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-2">
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-2 short:py-1">
       <span className="flex min-w-0 items-baseline gap-2">
         <span className="truncate text-body font-semibold">{name}</span>
         <span className={`text-caption font-medium ${isLandlord ? 'text-landlord' : 'text-peasant'}`}>
@@ -33,11 +55,7 @@ function SeatRow({ game, seat, name }: { game: GameState; seat: Seat; name: stri
         </span>
       </span>
       <span className="numeric text-lead font-semibold">{signed(game.scores[seat])}</span>
-      {cards.length > 0 && (
-        <span className="col-span-2 short:hidden">
-          <CardRow cards={cards} size="xs" />
-        </span>
-      )}
+      <LastCards game={game} seat={seat} />
     </li>
   )
 }
@@ -48,8 +66,11 @@ interface ResultPanelProps {
   /** Text to share, for the daily deal only. */
   shareText: string | null
   onNext: () => void
+  onLeave: () => void
   /** Only in practice, where the same cards can be dealt again. */
   onSame?: () => void
+  /** Only in practice, where you choose who you play. */
+  level?: { value: Difficulty; onChange: (level: Difficulty) => void }
   /** Who the next hand is waiting for, once you have asked for it. */
   waiting?: string | null
 }
@@ -66,10 +87,13 @@ function ShareButton({ text }: { text: string }) {
   )
 }
 
+const levelOptions = ({ levels }: Copy) =>
+  (['easy', 'normal', 'hard'] as const).map((value) => ({ value, label: levels[value] }))
+
 /** The hand settled up on a sheet of deed paper, stamped by whichever side won. */
-export function ResultPanel({ game, nameOf, shareText, onNext, onSame, waiting }: ResultPanelProps) {
+export function ResultPanel({ game, nameOf, shareText, onNext, onLeave, onSame, level, waiting }: ResultPanelProps) {
   const copy = useCopy()
-  const { result, table } = copy
+  const { result, table, actions } = copy
   const next = useRef<HTMLButtonElement>(null)
   const won = game.scores[HUMAN] > 0
 
@@ -78,6 +102,8 @@ export function ResultPanel({ game, nameOf, shareText, onNext, onSame, waiting }
   return (
     <div className="absolute inset-0 z-40 grid place-items-center overflow-y-auto bg-page/45 p-4 short:p-2">
       <motion.section
+        role="dialog"
+        aria-modal="true"
         aria-labelledby="result-title"
         initial={{ opacity: 0, y: 24, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -89,7 +115,7 @@ export function ResultPanel({ game, nameOf, shareText, onNext, onSame, waiting }
             <h2 id="result-title" className="text-title font-extrabold">
               {won ? result.won : result.lost}
             </h2>
-            <p className="mt-1 text-body text-text-muted">{game.landlordWon ? result.landlordWon : result.farmersWon}</p>
+            <p className="mt-1 text-body text-text-muted">{summaryOf(game, nameOf, copy)}</p>
           </div>
           <motion.span
             initial={{ opacity: 0, scale: 1.8, rotate: 14 }}
@@ -111,12 +137,20 @@ export function ResultPanel({ game, nameOf, shareText, onNext, onSame, waiting }
           </span>
           {stakeReasons(game, copy).map((reason) => `, ${reason}`)}
         </p>
-        <div className="mt-6 flex flex-wrap gap-2 short:mt-2">
+        {level && (
+          <div className="mt-5 [--color-surface-hover:var(--deed-50)] short:hidden">
+            <Choice label={result.nextLevel} options={levelOptions(copy)} {...level} />
+          </div>
+        )}
+        <div className="mt-5 flex flex-wrap gap-2 short:mt-2">
           <Button ref={next} variant="primary" disabled={Boolean(waiting)} onClick={onNext}>
             {result.again}
           </Button>
           {onSame && <Button onClick={onSame}>{result.same}</Button>}
           {shareText && <ShareButton text={shareText} />}
+          <Button variant="ghost" onClick={onLeave}>
+            {actions.leave}
+          </Button>
           <p role="status" className="self-center text-small text-text-muted">
             {waiting}
           </p>

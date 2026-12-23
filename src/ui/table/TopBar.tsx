@@ -62,7 +62,7 @@ export function CardCounter({ game }: { game: GameState }) {
             </span>
             <span
               aria-hidden="true"
-              className={`numeric ${count === 0 ? 'text-text-faint/50' : count === 4 ? 'font-semibold text-accent-text' : 'text-text-muted'}`}
+              className={`numeric ${count === 0 ? 'text-text-faint' : count === 4 ? 'font-semibold text-accent-text' : 'text-text-muted'}`}
             >
               {count}
             </span>
@@ -104,7 +104,7 @@ export function TopBar({ game, showCounter, onLeave, onRules, onSettings }: TopB
         </p>
       </div>
       {showCounter && (
-        <div className="col-span-2 row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 short:col-span-1 short:col-start-2 short:row-start-1">
+        <div className="col-span-2 row-start-2 max-sm:cramped:group-has-data-tip/table:hidden lg:col-span-1 lg:col-start-2 lg:row-start-1 short:col-span-1 short:col-start-2 short:row-start-1">
           <CardCounter game={game} />
         </div>
       )}

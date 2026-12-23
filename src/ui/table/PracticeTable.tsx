@@ -37,13 +37,16 @@ export function PracticeTable({ table, dispatch, settings, onNextHand, ...rest }
         nameOf={name}
         shareText={table.dailyKey && shareLine(table, copy)}
         onNext={onNextHand}
+        onLeave={rest.onLeave}
+        level={{ value: settings.difficulty, onChange: (difficulty) => rest.onSettings({ difficulty }) }}
         onSame={() => dispatch(sameCards(table))}
       />
     </TableScreen>
   )
 }
 
-function sameCards({ game, dailyKey, difficulty }: Table): TableAction {
+function sameCards({ game, dailyKey, difficulty, guided }: Table): TableAction {
+  if (guided) return { type: 'deal_guided' }
   if (dailyKey) return { type: 'deal_daily', dateKey: dailyKey }
   return { type: 'deal', seed: game.dealSeed, difficulty, rules: game.rules }
 }

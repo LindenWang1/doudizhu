@@ -167,7 +167,7 @@ function PracticeSettings({ settings, patch, seed, onSeed, onResetScores }: Patc
   )
 }
 
-const HELPERS: SwitchKey[] = ['showCounter', 'dragSelect', 'tips', 'shortcuts']
+const HELPERS: SwitchKey[] = ['autoPass', 'showCounter', 'dragSelect', 'tips', 'shortcuts']
 
 export function SettingsPanel({ settings, patch, practice, onClose }: SettingsPanelProps) {
   const { settings: copy } = useCopy()

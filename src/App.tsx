@@ -1,24 +1,23 @@
 import { MotionConfig } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { localDateKey } from './game/daily'
 import { dailyResult } from './game/history'
 import { loadSettings, saveSettings, type Settings } from './game/settings'
 import { playCue } from './game/sound'
-import { hasHandToResume, type TableAction } from './game/table'
+import { hasDailyUnderway, hasHandToResume, type TableAction } from './game/table'
 import { useCues } from './hooks/useCues'
 import { useTable } from './hooks/useTable'
 import { COPY, CopyContext } from './i18n'
 import { HAS_ROOMS } from './online/roomConnection'
 import { codeInAddress } from './online/roomLink'
 import { HomeScreen } from './ui/HomeScreen'
-import { OnlineScreen } from './ui/online/OnlineScreen'
-import { HistoryPanel } from './ui/panels/HistoryPanel'
-import { RulesPanel } from './ui/panels/RulesPanel'
-import { SettingsPanel } from './ui/panels/SettingsPanel'
+import type { Panel } from './ui/panels/OpenPanel'
 import { PracticeTable } from './ui/table/PracticeTable'
 import { forgetSeenTips } from './ui/table/Tip'
 
-type Panel = 'rules' | 'settings' | 'history'
+const OnlineScreen = lazy(async () => ({ default: (await import('./ui/online/OnlineScreen')).OnlineScreen }))
+const OpenPanel = lazy(async () => ({ default: (await import('./ui/panels/OpenPanel')).OpenPanel }))
+
 type Screen = 'home' | 'practice' | 'online'
 
 const invited = () => HAS_ROOMS && codeInAddress() !== null
@@ -69,7 +68,7 @@ export function App() {
   const sitDown = (deal?: TableAction) => {
     if (deal) {
       dispatch(deal)
-      if (settings.sound) playCue('deal')
+      if (settings.sound && deal.type !== 'resume') playCue('deal')
     }
     setPanel(null)
     setScreen('practice')
@@ -81,7 +80,7 @@ export function App() {
       difficulty: settings.difficulty,
       rules: { allowDouble: settings.allowDouble, mingPai: settings.openHand },
     })
-  const close = () => setPanel(null)
+  const playGuided = () => sitDown({ type: 'deal_guided' })
 
   return (
     <CopyContext value={copy}>
@@ -100,13 +99,15 @@ export function App() {
             />
           )}
           {screen === 'online' && (
-            <OnlineScreen
-              key={invites}
-              settings={settings}
-              onSettings={patch}
-              onHome={() => setScreen('home')}
-              onOpen={setPanel}
-            />
+            <Suspense fallback={<div className="night min-h-dvh" />}>
+              <OnlineScreen
+                key={invites}
+                settings={settings}
+                onSettings={patch}
+                onHome={() => setScreen('home')}
+                onOpen={setPanel}
+              />
+            </Suspense>
           )}
           {screen === 'home' && (
             <HomeScreen
@@ -114,30 +115,33 @@ export function App() {
               difficulty={settings.difficulty}
               canResume={hasHandToResume(table)}
               daily={dailyResult(table.history, today)}
+              dailyUnderway={hasDailyUnderway(table, today)}
+              isNew={table.history.length === 0}
               onLang={(lang) => patch({ lang })}
               onDifficulty={(difficulty) => patch({ difficulty })}
               onDeal={() => deal()}
-              onResume={() => sitDown()}
+              onResume={() => sitDown({ type: 'resume' })}
+              onGuided={playGuided}
               onFriends={HAS_ROOMS ? () => setScreen('online') : undefined}
               onDaily={() => sitDown({ type: 'deal_daily', dateKey: today })}
               onOpen={setPanel}
             />
           )}
-          {panel === 'rules' && <RulesPanel lang={settings.lang} onClose={close} />}
-          {panel === 'history' && (
-            <HistoryPanel entries={table.history} onClear={() => dispatch({ type: 'clear_history' })} onClose={close} />
-          )}
-          {panel === 'settings' && (
-            <SettingsPanel
-              settings={settings}
-              patch={patch}
-              practice={
-                screen === 'online'
-                  ? null
-                  : { seed: table.game.dealSeed, onSeed: deal, onResetScores: () => dispatch({ type: 'reset_scores' }) }
-              }
-              onClose={close}
-            />
+          {/* Panels and rooms load when they're first opened, so the game itself starts sooner. */}
+          {panel && (
+            <Suspense>
+              <OpenPanel
+                panel={panel}
+                settings={settings}
+                patch={patch}
+                table={table}
+                dispatch={dispatch}
+                online={screen === 'online'}
+                onSeed={deal}
+                onGuided={playGuided}
+                onClose={() => setPanel(null)}
+              />
+            </Suspense>
           )}
         </div>
       </MotionConfig>

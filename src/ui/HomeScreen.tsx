@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, TranslateIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { BookOpenIcon, CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, TranslateIcon, UsersThreeIcon } from '@phosphor-icons/react'
 import { motion } from 'motion/react'
 import type { Card, Difficulty } from '../engine'
 import type { HistoryEntry } from '../game/history'
@@ -9,6 +9,8 @@ import { PlayingCard } from './cards/PlayingCard'
 import { Button } from './kit/Button'
 import { Choice } from './kit/Choice'
 import { MOVE } from './table/motion'
+
+const BRUSH_NAME = '斗地主'
 
 const FAN: Card[] = [
   { id: 17, rank: 17, suit: 'J' },
@@ -21,7 +23,7 @@ const FAN: Card[] = [
 /** The best five cards in the deck, opening like a hand being picked up. */
 function CardFan() {
   return (
-    <div aria-hidden="true" className="relative h-40 w-64 max-sm:cramped:h-30 sm:h-56 sm:w-96 short:hidden">
+    <div aria-hidden="true" className="relative h-40 w-64 max-sm:cramped:h-30 sm:h-56 sm:w-96 lg:-ml-6 short:hidden">
       {FAN.map((card, index) => {
         const offset = index - (FAN.length - 1) / 2
         return (
@@ -45,6 +47,9 @@ interface HomeScreenProps {
   difficulty: Difficulty
   canResume: boolean
   daily: HistoryEntry | null
+  dailyUnderway: boolean
+  /** Someone with no finished hands, who might like showing around. */
+  isNew: boolean
   onLang: (lang: Lang) => void
   onDifficulty: (difficulty: Difficulty) => void
   onDeal: () => void
@@ -52,11 +57,13 @@ interface HomeScreenProps {
   /** Missing when this copy of the game has no room server. */
   onFriends?: () => void
   onDaily: () => void
+  onGuided: () => void
   onOpen: (panel: 'history' | 'settings' | 'rules') => void
 }
 
-function DailyCard({ daily, onDaily }: Pick<HomeScreenProps, 'daily' | 'onDaily'>) {
+function DailyCard({ daily, dailyUnderway, onDaily }: Pick<HomeScreenProps, 'daily' | 'dailyUnderway' | 'onDaily'>) {
   const { home, signed } = useCopy()
+  const waiting = dailyUnderway ? home.dailyUnderway : home.dailyWaiting
   return (
     <button
       type="button"
@@ -67,7 +74,7 @@ function DailyCard({ daily, onDaily }: Pick<HomeScreenProps, 'daily' | 'onDaily'
       <span>
         <span className="block text-body font-semibold">{home.daily}</span>
         <span className="block text-small text-text-muted">
-          {daily ? home.dailyDone(signed(daily.humanScore)) : home.dailyWaiting}
+          {daily ? home.dailyDone(signed(daily.humanScore)) : waiting}
         </span>
       </span>
     </button>
@@ -76,25 +83,26 @@ function DailyCard({ daily, onDaily }: Pick<HomeScreenProps, 'daily' | 'onDaily'
 
 export function HomeScreen(props: HomeScreenProps) {
   const { lang, difficulty, canResume, daily, onLang, onDifficulty, onDeal, onResume, onFriends, onDaily, onOpen } = props
-  const { home, levels, levelNotes, actions, title, otherLanguage } = useCopy()
+  const { dailyUnderway, isNew, onGuided } = props
+  const { home, levels, levelNotes, actions, otherLanguage } = useCopy()
   const otherLang: Lang = lang === 'en' ? 'zh' : 'en'
   return (
     <main className="night relative flex min-h-dvh flex-col overflow-hidden">
       <WheatField className="absolute inset-x-0 bottom-0 h-32 w-full opacity-60 sm:h-52 short:h-28" />
       <nav className="relative z-10 flex flex-wrap items-center justify-end gap-1 p-3 sm:p-5 short:p-2">
         <Button variant="ghost" onClick={() => onOpen('rules')}>
-          <GraduationCapIcon className="text-lead max-[23rem]:hidden" aria-hidden="true" />
+          <BookOpenIcon className="text-lead max-sm:hidden" aria-hidden="true" />
           {actions.rules}
         </Button>
         <Button variant="ghost" onClick={() => onOpen('history')}>
-          <ChartBarIcon className="text-lead max-[23rem]:hidden" aria-hidden="true" />
+          <ChartBarIcon className="text-lead max-sm:hidden" aria-hidden="true" />
           {actions.history}
         </Button>
         <Button variant="ghost" aria-label={actions.settings} title={actions.settings} size="icon" onClick={() => onOpen('settings')}>
           <GearSixIcon />
         </Button>
         <Button variant="ghost" lang={COPY[otherLang].htmlLang} onClick={() => onLang(otherLang)}>
-          <TranslateIcon className="text-lead max-[23rem]:hidden" aria-hidden="true" />
+          <TranslateIcon className="text-lead max-sm:hidden" aria-hidden="true" />
           {otherLanguage}
         </Button>
       </nav>
@@ -105,14 +113,14 @@ export function HomeScreen(props: HomeScreenProps) {
           <div>
             <h1 className="flex flex-wrap items-center justify-center gap-x-5 lg:justify-start">
               <span lang="zh-Hans" className="font-brush text-display leading-none font-normal text-text">
-                斗地主
+                {BRUSH_NAME}
               </span>
-              {lang === 'en' && <span className="sr-only">{title}</span>}
               <span className="rotate-6 max-sm:cramped:hidden short:hidden">
                 <StampMark size={72} />
               </span>
             </h1>
-            <p className="mt-3 max-w-md text-center text-lead text-text-muted lg:text-left short:text-left short:text-body">{home.pitch}</p>
+            {home.name !== BRUSH_NAME && <p className="mt-4 text-center font-display text-heading font-bold text-balance lg:text-left short:text-left short:text-lead">{home.name}</p>}
+            <p className="mt-2 max-w-md text-center text-lead text-text-muted lg:text-left short:text-left short:text-body">{home.pitch}</p>
           </div>
         </div>
 
@@ -125,13 +133,19 @@ export function HomeScreen(props: HomeScreenProps) {
           <Button size="lg" variant={canResume ? 'secondary' : 'primary'} onClick={onDeal}>
             {canResume ? home.newHand : home.deal}
           </Button>
+          {isNew && (
+            <Button size="lg" onClick={onGuided}>
+              <GraduationCapIcon className="text-lead" aria-hidden="true" />
+              {home.guided}
+            </Button>
+          )}
           {onFriends && (
             <Button size="lg" onClick={onFriends}>
               <UsersThreeIcon className="text-lead" aria-hidden="true" />
               {home.friends}
             </Button>
           )}
-          <DailyCard daily={daily} onDaily={onDaily} />
+          <DailyCard daily={daily} dailyUnderway={dailyUnderway} onDaily={onDaily} />
           <div className="mt-3 short:mt-0">
             <Choice
               label={home.level}
@@ -139,7 +153,7 @@ export function HomeScreen(props: HomeScreenProps) {
               options={(['easy', 'normal', 'hard'] as const).map((value) => ({ value, label: levels[value] }))}
               onChange={onDifficulty}
             />
-            <p className="mt-2 min-h-11 text-small text-text-muted short:hidden">{levelNotes[difficulty]}</p>
+            <p className="mt-2 text-small text-text-muted short:hidden">{levelNotes[difficulty]}</p>
           </div>
         </div>
       </div>

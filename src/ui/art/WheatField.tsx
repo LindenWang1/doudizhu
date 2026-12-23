@@ -51,7 +51,7 @@ export function WheatField({ className = "" }: { className?: string }) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
-      className={`pointer-events-none text-[var(--wheat-500)] ${className}`}
+      className={`pointer-events-none overflow-visible text-[var(--wheat-500)] ${className}`}
     >
       {FIELD.map((stalk, index) => (
         <StalkShape key={index} stalk={stalk} />

@@ -8,7 +8,7 @@ against two computer players in the browser, or open a room and play with friend
 
 **Play:** https://lindenwang1.github.io/doudizhu/
 
-![A hand in progress: the player is a farmer holding a long straight](docs/table.png)
+![A hand in progress: the player has just beaten two plays with three queens and a four](docs/table.png)
 
 ## The Computer Players
 
@@ -33,10 +33,12 @@ No level looks at cards it shouldn't see. Try a matchup with `npm run arena -- n
 
 ## What's in It
 
+- A first hand that teaches the game as you play it, with every turn explained.
 - Hints, take backs, a card counter and tips that appear as you need them.
 - Pick cards by tapping, dragging across them or from the keyboard, and group them as you like.
-- A daily deal that is the same for everyone. Your first try counts.
+- A daily deal that is the same for everyone. Your first try counts, and leaving doesn't get you another.
 - Deal numbers, so a friend can play the same cards.
+- Add `?lang=zh` or `?lang=en` to the address to choose the language in a link.
 - Three cloth colours, high contrast, reduced motion, sounds and spoken plays.
 - Your hand, scores and record stay in your browser.
 

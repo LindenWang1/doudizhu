@@ -24,21 +24,25 @@ export function useTips(current: TipId | null, enabled: boolean) {
   return { tip, dismiss }
 }
 
-/** Teaches one thing at the moment it matters, instead of a tour up front. */
-export function Tip({ id, onDismiss }: { id: TipId; onDismiss: () => void }) {
+export function Tip({ text, onDismiss }: { text: string; onDismiss?: () => void }) {
   const { tips } = useCopy()
   return (
     <motion.aside
+      data-tip
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={MOVE}
-      className="mx-auto flex w-full max-w-lg items-center gap-3 rounded-control bg-card-face py-1.5 pr-1.5 pl-4 text-small text-card-ink shadow-panel"
+      className="mx-auto mb-2 flex w-[calc(100%-1.5rem)] max-w-lg items-center gap-3 rounded-control bg-card-face px-4 py-1.5 text-small text-card-ink shadow-panel short:mb-1 short:max-w-2xl short:py-1"
     >
-      <LightbulbIcon weight="duotone" className="shrink-0 text-heading" aria-hidden="true" />
-      <p className="min-w-0 flex-1">{tips[id]}</p>
-      <Button variant="paper" onClick={onDismiss}>
-        {tips.dismiss}
-      </Button>
+      <LightbulbIcon weight="duotone" className="shrink-0 text-heading max-[23rem]:hidden" aria-hidden="true" />
+      <p role="status" className="min-w-0 flex-1 py-1.5 short:py-0">
+        {text}
+      </p>
+      {onDismiss && (
+        <Button variant="paper" className="-mr-2.5" onClick={onDismiss}>
+          {tips.dismiss}
+        </Button>
+      )}
     </motion.aside>
   )
 }

@@ -29,6 +29,8 @@ const asTable = ({ handId, game, scores, event }: RoomView): Table => ({
   game: game!,
   difficulty: 'normal',
   dailyKey: null,
+  guided: false,
+  parked: null,
   undo: [],
   scores,
   history: [],
@@ -89,6 +91,7 @@ export function OnlineTable({ room, send, emote, settings, ...rest }: OnlineTabl
         nameOf={nameOf}
         shareText={null}
         waiting={waiting}
+        onLeave={rest.onLeave}
         onNext={() => send({ type: 'next_hand' })}
       />
     </TableScreen>

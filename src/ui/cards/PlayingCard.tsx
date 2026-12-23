@@ -1,10 +1,17 @@
 import { BIG_JOKER, SMALL_JOKER, rankLabel, type Card } from '../../engine'
 
-export type CardSize = 'xs' | 'sm' | 'hand'
+export type CardSize = 'xs' | 'sm' | 'trick' | 'hand'
 
 const SIZES: Record<CardSize, { box: string; rank: string; pip: string; art: string }> = {
   xs: { box: 'h-10 w-7 sm:h-14 sm:w-10 short:h-10 short:w-7', rank: 'text-caption', pip: 'hidden', art: 'text-body' },
   sm: { box: 'h-15 w-11 sm:h-20 sm:w-14 short:h-13 short:w-10', rank: 'text-small sm:text-body short:text-small', pip: 'text-body sm:text-heading short:text-body', art: 'text-lead sm:text-heading' },
+  /** Sized by the space in the middle of the table. See `.trick` in the stylesheet. */
+  trick: {
+    box: 'h-(--trick-card) w-[calc(var(--trick-card)*0.7)]',
+    rank: 'text-[length:calc(var(--trick-card)*0.2)]',
+    pip: 'text-[length:calc(var(--trick-card)*0.32)]',
+    art: 'text-[length:calc(var(--trick-card)*0.26)]',
+  },
   hand: {
     box: 'h-22 w-15.5 sm:h-29 sm:w-20 lg:h-34 lg:w-24 short:h-23 short:w-16',
     rank: 'text-lead sm:text-heading short:text-lead',
@@ -73,12 +80,20 @@ export function CardBack({ size = 'sm' }: { size?: CardSize }) {
   )
 }
 
+/** How much of each card shows in an overlapping row. The last card shows whole. */
+export const overlapFor = (size: CardSize) =>
+  `min-w-0 last:max-w-none last:flex-none ${
+    size === 'trick'
+      ? 'max-w-[calc(var(--trick-card)*0.34)] flex-[1_1_calc(var(--trick-card)*0.34)]'
+      : 'max-w-5 flex-[1_1_1.25rem] sm:max-w-7'
+  }`
+
 /** Cards laid in an overlapping row that never grows wider than its space. */
 export function CardRow({ cards, size = 'sm' }: { cards: Card[]; size?: CardSize }) {
   return (
     <span className="flex max-w-full min-w-0">
       {cards.map((card) => (
-        <span key={card.id} className="max-w-5 min-w-0 flex-[1_1_1.25rem] last:max-w-none last:flex-none sm:max-w-7">
+        <span key={card.id} className={overlapFor(size)}>
           <PlayingCard card={card} size={size} />
         </span>
       ))}

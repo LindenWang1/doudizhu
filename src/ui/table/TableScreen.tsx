@@ -1,18 +1,19 @@
 import { LayoutGroup } from 'motion/react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { hintsFor, type Hints } from '../../ai/hints'
 import { comboThatBeats, viewFrom, type GameState, type Seat, type SeatIntent } from '../../engine'
+import { adviceFor, type Advice } from '../../game/coach'
 import { problemWith, promptFor, tipFor } from '../../game/prompts'
 import type { Settings } from '../../game/settings'
 import { EMOTE_IDS, type EmoteId } from '../../game/emotes'
 import { HUMAN, type Table } from '../../game/table'
 import { useHand } from '../../hooks/useHand'
 import { useShortcuts } from '../../hooks/useShortcuts'
-import { useCopy } from '../../i18n'
+import { useCopy, type Copy } from '../../i18n'
 import { CardRow } from '../cards/PlayingCard'
 import { answersFor, Controls, HandTools } from './Controls'
 import { Hand } from './Hand'
-import { EmoteBubble, Moment, Opponent, Points, RoleTag, SeatPlay, type Emote } from './Seats'
+import { EmoteBubble, Moment, Opponent, Points, RoleTag, Trick, type Emote } from './Seats'
 import { LEFT, RIGHT } from './seatNames'
 import { Tip, useTips } from './Tip'
 import { TopBar } from './TopBar'
@@ -77,6 +78,27 @@ function useYourTurn({ table, onAct, settings }: Pick<TableScreenProps, 'table' 
 
 type YourTurn = ReturnType<typeof useYourTurn>
 
+/** Works out the next step of a guided hand and lifts the cards it suggests. */
+function useCoach({ guided, game }: Table, pick: (ids: number[]) => void): Advice | null {
+  const advice = useMemo(() => (guided ? adviceFor(game) : null), [guided, game])
+  const lift = useEffectEvent(pick)
+  useEffect(() => {
+    if (advice) lift(advice.cardIds)
+  }, [advice])
+  return advice
+}
+
+const AUTO_PASS_DELAY = 900
+
+function useAutoPass(ready: boolean, pass: () => void) {
+  const passNow = useEffectEvent(pass)
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(passNow, AUTO_PASS_DELAY)
+    return () => clearTimeout(timer)
+  }, [ready])
+}
+
 const emoteShortcuts = (react: (id: EmoteId) => void) =>
   Object.fromEntries(EMOTE_IDS.map((id, index) => [String(index + 1), () => react(id)]))
 
@@ -111,23 +133,20 @@ interface SeatText {
   score: (seat: Seat) => string
 }
 
-/** The two others at the table, with everyone's last play laid out between you. */
-function Stage({ game, emote, isAway, name, score }: SeatText & Pick<TableScreenProps, 'emote' | 'isAway'> & { game: GameState }) {
-  const seat = (id: typeof LEFT | typeof RIGHT) => (
-    <>
-      <Opponent game={game} seat={id} name={name(id)} score={score(id)} emote={emote} away={isAway?.(id) ?? false} />
-      <SeatPlay game={game} seat={id} />
-    </>
+/** The two others at the table, with everyone's last play in the middle. */
+function Stage({ game, emote, isAway, name, score, notice }: SeatText & Pick<TableScreenProps, 'emote' | 'isAway'> & { game: GameState; notice: string | null }) {
+  const opponent = (seat: typeof LEFT | typeof RIGHT, className?: string) => (
+    <Opponent game={game} seat={seat} name={name(seat)} score={score(seat)} emote={emote} away={isAway?.(seat) ?? false} className={className} />
   )
   return (
-    <div className="relative grid min-h-0 grid-cols-[repeat(2,minmax(0,1fr))] grid-rows-[1fr_auto] gap-x-4 px-3 pt-3 sm:px-6 lg:px-10 short:pt-1">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-6 short:flex-row short:items-start">
-        {seat(LEFT)}
-      </div>
-      <div className="flex min-w-0 flex-col items-end gap-3 sm:flex-row-reverse sm:items-center sm:gap-6 short:flex-row-reverse short:items-start">
-        {seat(RIGHT)}
-      </div>
-      <SeatPlay game={game} seat={HUMAN} className="col-span-2 justify-center" />
+    <div className="relative grid min-h-0 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)] gap-x-6 px-6 pt-3 pb-2 lg:px-10 portrait-phone:grid-cols-[auto_auto] portrait-phone:grid-rows-[auto_minmax(0,1fr)] portrait-phone:justify-between portrait-phone:gap-y-2 portrait-phone:px-3 short:gap-x-4 short:px-3 short:pt-1">
+      {opponent(LEFT)}
+      <Trick
+        game={game}
+        notice={notice}
+        className="portrait-phone:col-span-2 portrait-phone:row-start-2"
+      />
+      {opponent(RIGHT, 'portrait-phone:col-start-2 portrait-phone:row-start-1')}
     </div>
   )
 }
@@ -136,11 +155,34 @@ function Prompt({ game, turn, name, clock }: { game: GameState; turn: YourTurn; 
   const copy = useCopy()
   const problem = problemWith(game, turn.hand.pickedCards, copy)
   return (
-    <p className={`min-h-6 px-4 text-center text-small ${problem ? 'font-medium text-accent-text' : 'text-text-muted'}`}>
+    <p className={`min-h-6 px-4 ${problem ? '' : 'max-sm:cramped:group-has-data-tip/table:sr-only'} text-center text-small ${problem ? 'font-medium text-accent-text' : 'text-text-muted'}`}>
       {problem ?? promptFor(game, turn.hints, name, copy)}
       {clock}
     </p>
   )
+}
+
+/** Teaches one thing at a time: the whole of a first hand, or a tip the first time it matters. */
+function Lesson({ advice, game, tipsOn }: { advice: Advice | null; game: GameState; tipsOn: boolean }) {
+  const { coach, tips } = useCopy()
+  const { tip, dismiss } = useTips(tipFor(game), tipsOn)
+  if (advice) return <Tip key={`${advice.line}-${game.playedPile.length}`} text={coach[advice.line]} />
+  return tip && <Tip key={tip} text={tips[tip]} onDismiss={dismiss} />
+}
+
+/** Set after it appears, because screen readers only announce a change to something already on the page. */
+function Announcer({ text }: { text: string }) {
+  const region = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    region.current!.textContent = text
+  }, [text])
+  return <p ref={region} role="status" className="sr-only" />
+}
+
+function describeEvent({ event }: Table, name: SeatText['name'], copy: Copy): string {
+  if (!event) return ''
+  const said = copy.said(name(event.seat), event.action)
+  return event.redealt ? `${said}. ${copy.redealt}` : said
 }
 
 function You({ game, name, score }: SeatText & { game: GameState }) {
@@ -159,7 +201,8 @@ export function TableScreen(props: TableScreenProps) {
   const { game, event } = table
   const turn = useYourTurn({ table, onAct, settings })
   const { hand } = turn
-  const { tip, dismiss } = useTips(tipFor(game), settings.tips)
+  const advice = useCoach(table, hand.pick)
+  useAutoPass(settings.autoPass && !table.guided && turn.canPass && turn.hints.plays.length === 0, turn.pass)
 
   const seatText: SeatText = {
     name: nameOf,
@@ -190,15 +233,13 @@ export function TableScreen(props: TableScreenProps) {
   return (
     <main
       data-cloth={settings.cloth}
-      className="cloth relative grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+      className="group/table cloth relative grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
     >
       <h1 className="sr-only">{copy.title}</h1>
-      <p role="status" className="sr-only">
-        {event && copy.said(seatText.name(event.seat), event.action)}
-      </p>
+      <Announcer text={describeEvent(table, seatText.name, copy)} />
       <div className="cloth-print pointer-events-none absolute inset-0" aria-hidden="true" />
 
-      <div>
+      <div inert={game.phase === 'over'}>
         <TopBar
           game={game}
           showCounter={settings.showCounter}
@@ -210,13 +251,9 @@ export function TableScreen(props: TableScreenProps) {
       </div>
 
       <LayoutGroup>
-        <Stage game={game} emote={emote} isAway={isAway} {...seatText} />
+        <Stage game={game} emote={emote} isAway={isAway} notice={event?.redealt ? copy.redealt : null} {...seatText} />
         <div inert={game.phase === 'over'} className="relative z-10 pb-2 sm:pb-4 short:pb-1">
-          {tip && (
-            <div className="px-3 pb-2 short:pb-1">
-              <Tip key={tip} id={tip} onDismiss={dismiss} />
-            </div>
-          )}
+          <Lesson advice={advice} game={game} tipsOn={settings.tips && !table.guided} />
           <Prompt game={game} turn={turn} name={seatText.name} clock={clock} />
           <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 pt-2 sm:grid-cols-[1fr_auto_1fr] sm:px-6 short:pt-1">
             <You game={game} {...seatText} />

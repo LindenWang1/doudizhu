@@ -225,6 +225,24 @@
     --color-card-face: oklch(1 0 0);
   }
 
+  /* The middle of the table. Played cards grow and shrink with the room there is for them. */
+  .trick {
+    container-type: size;
+    --trick-card: clamp(2.25rem, 33cqh, 8.5rem);
+  }
+
+  @media (max-width: 639px) and (min-height: 521px) {
+    .trick {
+      --trick-card: clamp(2.25rem, 24cqh, 6rem);
+    }
+  }
+
+  @media (max-height: 520px) {
+    .trick {
+      --trick-card: clamp(2.25rem, 62cqh, 5rem);
+    }
+  }
+
   .numeric {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;

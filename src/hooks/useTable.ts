@@ -1,21 +1,27 @@
 import { useEffect, useReducer } from 'react'
 import { think } from '../ai/think'
 import { viewFrom } from '../engine'
-import type { HistoryEntry } from '../game/history'
+import { readTable } from '../game/savedTable'
 import type { Pace, Settings } from '../game/settings'
 import { readSaved, save } from '../game/storage'
-import { HUMAN, openTable, tableReducer, type Scores, type Table, type TableAction } from '../game/table'
+import { HUMAN, openTable, tableReducer, type Table, type TableAction } from '../game/table'
 
 const TABLE_KEY = 'ddz-table-v2'
 const OLD_HISTORY_KEY = 'ddz-history-v1'
 const OLD_SCORES_KEY = 'ddz-session-v1'
 
 function loadTable(settings: Settings): Table {
-  const saved = readSaved<Partial<Table>>(TABLE_KEY)
-  if (saved) return openTable(saved, settings.difficulty)
-  const history = readSaved<HistoryEntry[]>(OLD_HISTORY_KEY) ?? []
-  const scores = readSaved<{ scores: Scores }>(OLD_SCORES_KEY)?.scores ?? [0, 0, 0]
-  return openTable({ history, scores }, settings.difficulty)
+  const saved = readSaved<unknown>(TABLE_KEY) ?? {
+    history: readSaved<unknown>(OLD_HISTORY_KEY),
+    scores: readSaved<{ scores: unknown }>(OLD_SCORES_KEY)?.scores,
+  }
+  return openTable(readTable(saved), settings.difficulty)
+}
+
+/** Drops the hand on the table but keeps the record and the scores. */
+export function forgetTable() {
+  const { history, scores } = readTable(readSaved<unknown>(TABLE_KEY))
+  save(TABLE_KEY, { history, scores })
 }
 
 /** The least time a computer player takes, so you can follow what happened. */
