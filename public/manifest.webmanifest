@@ -1,0 +1,15 @@
+{
+  "name": "Dou Di Zhu 斗地主",
+  "short_name": "斗地主",
+  "description": "One landlord, two farmers and a race to empty your hand.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080f1a",
+  "theme_color": "#080f1a",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
