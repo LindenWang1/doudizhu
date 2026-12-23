@@ -27,10 +27,6 @@ export function syncGroups(
   return [...kept.slice(0, -1), [...kept[kept.length - 1], ...missing]]
 }
 
-export function flattenGroups(groups: HandGroups): number[] {
-  return groups.flat()
-}
-
 export function cardsByGroups(hand: Card[], groups: HandGroups): Card[][] {
   const byId = new Map(hand.map((c) => [c.id, c]))
   return groups
@@ -80,11 +76,11 @@ export function ungroupSelection(
   if (selected.size === 0) return groups
   if (!groups.some((g) => g.some((id) => selected.has(id)))) return groups
   if (groups.length <= 1) {
-    return hand ? flattenAndSort(hand, mode) : groups
+    return hand ? groupsFromHand(hand, mode) : groups
   }
   const flat = groups.flat()
   if (!hand) return [flat]
-  return flattenAndSort(hand, mode)
+  return groupsFromHand(hand, mode)
 }
 
 export function moveGroup(
@@ -102,22 +98,4 @@ export function moveGroup(
   next[gi] = next[to]
   next[to] = tmp
   return next
-}
-
-/** Sort cards inside each group; keep group boundaries. */
-export function sortWithinGroups(
-  groups: HandGroups,
-  hand: Card[],
-  mode: SortMode,
-): HandGroups {
-  const byId = new Map(hand.map((c) => [c.id, c]))
-  return groups.map((g) => {
-    const cards = g.map((id) => byId.get(id)).filter((c): c is Card => !!c)
-    return sortCards(cards, mode).map((c) => c.id)
-  })
-}
-
-/** Flatten to one group sorted by mode. */
-export function flattenAndSort(hand: Card[], mode: SortMode): HandGroups {
-  return groupsFromHand(hand, mode)
 }

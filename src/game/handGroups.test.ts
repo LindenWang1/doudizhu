@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Card } from '../engine'
 import {
-  flattenAndSort,
   groupSelection,
   moveGroup,
-  sortWithinGroups,
   syncGroups,
   ungroupSelection,
 } from './handGroups'
@@ -49,16 +47,5 @@ describe('handGroups', () => {
     const groups = [[1], [2, 3], [4]]
     expect(moveGroup(groups, new Set([2]), -1)).toEqual([[2, 3], [1], [4]])
     expect(moveGroup(groups, new Set([2]), 1)).toEqual([[1], [4], [2, 3]])
-  })
-
-  it('sorts within groups', () => {
-    const groups = [[4, 1, 2], [5, 3]]
-    const sorted = sortWithinGroups(groups, hand, 'rank')
-    expect(sorted[0]).toEqual([1, 2, 4])
-    expect(sorted[1]).toEqual([3, 5])
-  })
-
-  it('flattens and sorts', () => {
-    expect(flattenAndSort(hand, 'rank').flat()).toEqual([1, 2, 3, 5, 4])
   })
 })
