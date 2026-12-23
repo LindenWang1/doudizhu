@@ -16,6 +16,7 @@ export interface WireGameState {
   turn: Seat
   bid: BidState
   trick: PlayTrick
+  seatActions: GameState['seatActions']
   multiplier: number
   grabCount: number
   bombsPlayed: number
@@ -86,8 +87,8 @@ export function toWire(state: GameState): WireGameState {
       lastCombo: cloneCombo(state.trick.lastCombo),
       lastPlayer: state.trick.lastPlayer,
       passCount: state.trick.passCount,
-      lastPassSeat: state.trick.lastPassSeat,
     },
+    seatActions: structuredClone(state.seatActions),
     multiplier: state.multiplier,
     grabCount: state.grabCount,
     bombsPlayed: state.bombsPlayed,
@@ -121,8 +122,8 @@ export function fromWire(wire: WireGameState): GameState {
       lastCombo: cloneCombo(wire.trick.lastCombo),
       lastPlayer: wire.trick.lastPlayer,
       passCount: wire.trick.passCount,
-      lastPassSeat: wire.trick.lastPassSeat,
     },
+    seatActions: structuredClone(wire.seatActions),
     multiplier: wire.multiplier,
     grabCount: wire.grabCount,
     bombsPlayed: wire.bombsPlayed,
@@ -171,7 +172,6 @@ export function publicView(state: GameState, viewer: Seat): PublicGameView {
       lastCombo: cloneCombo(state.trick.lastCombo),
       lastPlayer: state.trick.lastPlayer,
       passCount: state.trick.passCount,
-      lastPassSeat: state.trick.lastPassSeat,
     },
     multiplier: state.multiplier,
     grabCount: state.grabCount,
@@ -220,7 +220,6 @@ export function spectatorView(state: GameState): SpectatorGameView {
       lastCombo: cloneCombo(state.trick.lastCombo),
       lastPlayer: state.trick.lastPlayer,
       passCount: state.trick.passCount,
-      lastPassSeat: state.trick.lastPassSeat,
     },
     multiplier: state.multiplier,
     kittyVisible,

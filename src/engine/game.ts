@@ -1,15 +1,25 @@
-import { comboThatBeats } from './combo'
-import { deal, sortCards } from './deck'
-import type {
-  BidAction,
-  Card,
-  DoubleAction,
-  GameRules,
-  GameState,
-  PlayAction,
-  Seat,
-} from './types'
-import { DEFAULT_RULES } from './types'
+import { comboThatBeats, isBomb } from './combo.ts'
+import { deal, sortCards } from './deck.ts'
+import {
+  DEFAULT_RULES,
+  SEATS,
+  type BidAction,
+  type BidState,
+  type Card,
+  type Combo,
+  type DoubleAction,
+  type GameRules,
+  type GameState,
+  type PlayAction,
+  type PlayTrick,
+  type Seat,
+  type SeatAction,
+} from './types.ts'
+
+type SeatActions = GameState['seatActions']
+
+const EMPTY_TRICK: PlayTrick = { lastCombo: null, lastPlayer: null, passCount: 0 }
+const NO_ACTIONS: SeatActions = [null, null, null]
 
 export function createGame(
   seed?: number,
@@ -23,15 +33,9 @@ export function createGame(
     hands,
     kitty,
     turn: caller,
-    bid: {
-      firstCaller: caller,
-      calledBy: null,
-      grabTurn: null,
-      grabDone: [],
-      passedCall: [],
-      landlord: null,
-    },
-    trick: { lastCombo: null, lastPlayer: null, passCount: 0, lastPassSeat: null },
+    bid: { firstCaller: caller, calledBy: null, grabDone: [], passedCall: [], landlord: null },
+    trick: EMPTY_TRICK,
+    seatActions: NO_ACTIONS,
     multiplier: 1,
     grabCount: 0,
     bombsPlayed: 0,
@@ -43,302 +47,200 @@ export function createGame(
     scores: [0, 0, 0],
     dealSeed,
     playedPile: [],
-    rules: { ...DEFAULT_RULES, ...rules },
+    rules: { ...rules },
     doubleDone: [],
     doubled: [false, false, false],
   }
 }
 
-function nextSeat(s: Seat): Seat {
-  return ((s + 1) % 3) as Seat
+export function nextSeat(seat: Seat): Seat {
+  return ((seat + 1) % 3) as Seat
 }
 
-function removeCards(hand: Card[], played: Card[]): Card[] {
-  const ids = new Set(played.map((c) => c.id))
-  return hand.filter((c) => !ids.has(c.id))
+/** The two seats after `seat`, in turn order, then `seat` itself. */
+const seatsAfter = (seat: Seat): Seat[] => [nextSeat(seat), nextSeat(nextSeat(seat)), seat]
+
+function withAction(actions: SeatActions, seat: Seat, action: SeatAction): SeatActions {
+  return actions.map((current, index) => (index === seat ? action : current)) as SeatActions
 }
 
-/** Merge 底牌 into landlord hand and sort by rank (UI may re-sort by suit/groups). */
+function replaceAt<T>(values: [T, T, T], seat: Seat, value: T): [T, T, T] {
+  return values.map((current, index) => (index === seat ? value : current)) as [T, T, T]
+}
+
+function assertTurn(state: GameState, seat: Seat): void {
+  if (state.turn !== seat) throw new Error('Not your turn')
+}
+
+/** Merge the kitty (底牌) into the landlord's hand, then open doubling or play. */
 export function settleLandlord(state: GameState, landlord: Seat): GameState {
-  const hands = state.hands.map((h, i) =>
-    i === landlord ? sortCards([...h, ...state.kitty], 'rank') : h,
-  ) as Card[][]
-  const allowDouble = state.rules.allowDouble
+  const hands = state.hands.map((hand, seat) =>
+    seat === landlord ? sortCards([...hand, ...state.kitty]) : hand,
+  )
   return {
     ...state,
-    phase: allowDouble ? 'double' : 'play',
+    phase: state.rules.allowDouble ? 'double' : 'play',
     hands,
-    turn: allowDouble ? landlord : landlord,
+    turn: landlord,
     bid: { ...state.bid, landlord },
-    trick: { lastCombo: null, lastPlayer: null, passCount: 0, lastPassSeat: null },
-    doubleDone: [],
-    doubled: [false, false, false],
-  }
-}
-
-/** 加倍 / 不加倍 — each seat answers once; then play begins with landlord lead. */
-export function applyDouble(
-  state: GameState,
-  seat: Seat,
-  action: DoubleAction,
-): GameState {
-  if (state.phase !== 'double') throw new Error('Not in double phase')
-  if (state.doubleDone.includes(seat)) throw new Error('Already decided double')
-  const doubled = [...state.doubled] as [boolean, boolean, boolean]
-  let multiplier = state.multiplier
-  if (action.type === 'double') {
-    doubled[seat] = true
-    multiplier *= 2
-  }
-  const doubleDone = [...state.doubleDone, seat]
-  if (doubleDone.length >= 3) {
-    return {
-      ...state,
-      phase: 'play',
-      turn: state.bid.landlord!,
-      multiplier,
-      doubled,
-      doubleDone,
-    }
-  }
-  // Next undecided seat clockwise
-  let nxt = nextSeat(seat)
-  for (let i = 0; i < 3; i++) {
-    if (!doubleDone.includes(nxt)) break
-    nxt = nextSeat(nxt)
-  }
-  return {
-    ...state,
-    turn: nxt,
-    multiplier,
-    doubled,
-    doubleDone,
+    trick: EMPTY_TRICK,
   }
 }
 
 export function applyBid(state: GameState, seat: Seat, action: BidAction): GameState {
-  if (state.turn !== seat) throw new Error('Not your turn')
-  if (state.phase === 'call') {
-    if (action.type === 'call') {
-      const passed = state.bid.passedCall
-      let grabStart: Seat | null = null
-      let cursor = nextSeat(seat)
-      for (let i = 0; i < 2; i++) {
-        if (!passed.includes(cursor)) {
-          grabStart = cursor
-          break
-        }
-        cursor = nextSeat(cursor)
-      }
-      if (grabStart === null) {
-        return settleLandlord(
-          {
-            ...state,
-            bid: {
-              ...state.bid,
-              calledBy: seat,
-              grabDone: [],
-              landlord: seat,
-            },
-          },
-          seat,
-        )
-      }
-      return {
-        ...state,
-        phase: 'grab',
-        bid: {
-          ...state.bid,
-          calledBy: seat,
-          grabTurn: grabStart,
-          grabDone: [],
-          landlord: seat,
-        },
-        turn: grabStart,
-      }
-    }
-    if (action.type === 'pass_call') {
-      const passed = [...state.bid.passedCall, seat]
-      const nxt = nextSeat(seat)
-      // Full circle of 不叫 → redeal
-      if (nxt === state.bid.firstCaller && state.bid.calledBy === null) {
-        return createGame(state.dealSeed + 1, nextSeat(state.bid.firstCaller))
-      }
-      return {
-        ...state,
-        turn: nxt,
-        bid: { ...state.bid, passedCall: passed },
-      }
-    }
-    throw new Error('Invalid call action')
-  }
-
-  if (state.phase === 'grab') {
-    const calledBy = state.bid.calledBy!
-    if (action.type !== 'grab' && action.type !== 'pass_grab') {
-      throw new Error('Invalid grab action')
-    }
-    if (state.bid.passedCall.includes(seat)) throw new Error('Cannot grab after pass call')
-
-    let multiplier = state.multiplier
-    let grabCount = state.grabCount
-    let landlord = state.bid.landlord!
-    if (action.type === 'grab') {
-      multiplier *= 2
-      grabCount += 1
-      landlord = seat
-    }
-    const grabDone = [...state.bid.grabDone, seat]
-    const someoneGrabbed = landlord !== calledBy || multiplier > 1
-
-    const nextGrabSeat = (): Seat | null => {
-      let cursor = nextSeat(seat)
-      for (let i = 0; i < 3; i++) {
-        if (state.bid.passedCall.includes(cursor)) {
-          cursor = nextSeat(cursor)
-          continue
-        }
-        if (grabDone.includes(cursor)) {
-          cursor = nextSeat(cursor)
-          continue
-        }
-        // Caller only gets a grab-back after someone else grabbed
-        if (cursor === calledBy && !someoneGrabbed) {
-          cursor = nextSeat(cursor)
-          continue
-        }
-        return cursor
-      }
-      return null
-    }
-
-    const nxt = nextGrabSeat()
-    const base = {
-      ...state,
-      multiplier,
-      grabCount,
-      bid: { ...state.bid, landlord, calledBy, grabDone, grabTurn: nxt },
-    }
-    if (nxt === null) return settleLandlord(base, landlord)
-    return { ...base, turn: nxt }
-  }
-
+  assertTurn(state, seat)
+  if (state.phase === 'call') return applyCall(state, seat, action)
+  if (state.phase === 'grab') return applyGrab(state, seat, action)
   throw new Error('Not in bidding phase')
 }
 
-function finishDeal(state: GameState, winner: Seat): GameState {
-  const landlord = state.bid.landlord!
-  const landlordWon = winner === landlord
-  const farmers = ([0, 1, 2] as Seat[]).filter((s) => s !== landlord)
-  let spring: GameState['spring'] = 'none'
-  let multiplier = state.multiplier
+function applyCall(state: GameState, seat: Seat, action: BidAction): GameState {
+  if (action.type !== 'call' && action.type !== 'pass_call') throw new Error('Invalid call action')
+  const seatActions = withAction(state.seatActions, seat, action)
+  if (action.type === 'pass_call') return passCall({ ...state, seatActions }, seat)
 
-  if (landlordWon && farmers.every((f) => state.playedCounts[f] === 0)) {
-    spring = 'spring'
-    multiplier *= 2
-  } else if (!landlordWon && state.landlordPlays <= 1) {
-    spring = 'anti'
-    multiplier *= 2
+  const bid: BidState = { ...state.bid, calledBy: seat, landlord: seat }
+  const grabber = nextGrabber(bid, seat)
+  const called = { ...state, seatActions, bid }
+  if (grabber === null) return settleLandlord(called, seat)
+  return { ...called, phase: 'grab', turn: grabber }
+}
+
+function passCall(state: GameState, seat: Seat): GameState {
+  const next = nextSeat(seat)
+  const everyonePassed = next === state.bid.firstCaller
+  if (everyonePassed) return createGame((state.dealSeed + 1) >>> 0, nextSeat(next), state.rules)
+  return { ...state, turn: next, bid: { ...state.bid, passedCall: [...state.bid.passedCall, seat] } }
+}
+
+/** Who may answer next. The caller only gets a say once someone has grabbed from them. */
+function nextGrabber(bid: BidState, seat: Seat): Seat | null {
+  const landlordTaken = bid.landlord !== bid.calledBy
+  const canAnswer = (candidate: Seat) =>
+    !bid.passedCall.includes(candidate) &&
+    !bid.grabDone.includes(candidate) &&
+    (candidate !== bid.calledBy || landlordTaken)
+  return seatsAfter(seat).find(canAnswer) ?? null
+}
+
+function applyGrab(state: GameState, seat: Seat, action: BidAction): GameState {
+  if (action.type !== 'grab' && action.type !== 'pass_grab') throw new Error('Invalid grab action')
+  const grabbed = action.type === 'grab'
+  const bid: BidState = {
+    ...state.bid,
+    landlord: grabbed ? seat : state.bid.landlord,
+    grabDone: [...state.bid.grabDone, seat],
   }
-
-  const stake = multiplier
-  const scores: [number, number, number] = [0, 0, 0]
-  if (landlordWon) {
-    scores[landlord] = stake * 2
-    for (const f of farmers) scores[f] = -stake
-  } else {
-    scores[landlord] = -stake * 2
-    for (const f of farmers) scores[f] = stake
+  const answered: GameState = {
+    ...state,
+    bid,
+    seatActions: withAction(state.seatActions, seat, action),
+    multiplier: grabbed ? state.multiplier * 2 : state.multiplier,
+    grabCount: grabbed ? state.grabCount + 1 : state.grabCount,
   }
+  const grabber = nextGrabber(bid, seat)
+  if (grabber === null) return settleLandlord(answered, bid.landlord!)
+  return { ...answered, turn: grabber }
+}
 
+/** 加倍 / 不加倍: each seat answers once, starting with the landlord, who then leads. */
+export function applyDouble(state: GameState, seat: Seat, action: DoubleAction): GameState {
+  if (state.phase !== 'double') throw new Error('Not in double phase')
+  assertTurn(state, seat)
+  const doubles = action.type === 'double'
+  const doubleDone = [...state.doubleDone, seat]
+  const everyoneAnswered = doubleDone.length === SEATS.length
   return {
     ...state,
-    phase: 'over',
-    winner,
-    landlordWon,
-    spring,
-    multiplier,
-    scores,
-    turn: winner,
+    phase: everyoneAnswered ? 'play' : 'double',
+    turn: nextSeat(seat),
+    seatActions: withAction(state.seatActions, seat, action),
+    multiplier: doubles ? state.multiplier * 2 : state.multiplier,
+    doubled: replaceAt(state.doubled, seat, doubles),
+    doubleDone,
   }
 }
 
 export function applyPlay(state: GameState, seat: Seat, action: PlayAction): GameState {
   if (state.phase !== 'play') throw new Error('Not in play phase')
-  if (state.turn !== seat) throw new Error('Not your turn')
+  assertTurn(state, seat)
+  return action.type === 'pass' ? applyPass(state, seat) : applyCards(state, seat, action.combo.cards)
+}
 
-  const landlord = state.bid.landlord!
-
-  if (action.type === 'pass') {
-    if (!state.trick.lastCombo) throw new Error('Cannot pass when leading')
-    const passCount = state.trick.passCount + 1
-    if (passCount >= 2) {
-      // Last player leads again
-      return {
-        ...state,
-        turn: state.trick.lastPlayer!,
-        trick: { lastCombo: null, lastPlayer: null, passCount: 0, lastPassSeat: null },
-      }
-    }
-    return {
-      ...state,
-      turn: nextSeat(seat),
-      trick: { ...state.trick, passCount, lastPassSeat: seat },
-    }
+function applyPass(state: GameState, seat: Seat): GameState {
+  if (!state.trick.lastCombo) throw new Error('Cannot pass when leading')
+  const seatActions = withAction(state.seatActions, seat, { type: 'pass' })
+  const passCount = state.trick.passCount + 1
+  if (passCount === 2) {
+    return { ...state, seatActions, turn: state.trick.lastPlayer!, trick: EMPTY_TRICK }
   }
+  return { ...state, seatActions, turn: nextSeat(seat), trick: { ...state.trick, passCount } }
+}
 
-  const combo = action.combo
-  const beating = comboThatBeats(combo.cards, state.trick.lastCombo)
-  if (!beating) throw new Error('Illegal play')
-  const hand = state.hands[seat]
-  if (combo.cards.some((c) => !hand.some((h) => h.id === c.id))) {
-    throw new Error('Cards not in hand')
+function takeFromHand(hand: Card[], cards: Card[]): Card[] {
+  const ids = new Set(cards.map((card) => card.id))
+  const left = hand.filter((card) => !ids.has(card.id))
+  if (left.length !== hand.length - cards.length) throw new Error('Cards not in hand')
+  return left
+}
+
+function applyCards(state: GameState, seat: Seat, cards: Card[]): GameState {
+  const combo = comboThatBeats(cards, state.trick.lastCombo)
+  if (!combo) throw new Error('Illegal play')
+  const left = takeFromHand(state.hands[seat], cards)
+  const leading = !state.trick.lastCombo
+  const played = recordPlay(state, seat, combo)
+  const next: GameState = {
+    ...played,
+    hands: state.hands.map((hand, index) => (index === seat ? left : hand)),
+    seatActions: withAction(leading ? NO_ACTIONS : state.seatActions, seat, { type: 'play', combo }),
+    trick: { lastCombo: combo, lastPlayer: seat, passCount: 0 },
   }
+  return left.length === 0 ? finishDeal(next, seat) : { ...next, turn: nextSeat(seat) }
+}
 
-  const newHand = removeCards(hand, combo.cards)
-  const hands = state.hands.map((h, i) => (i === seat ? sortCards(newHand) : h)) as Card[][]
-  const playedCounts = [...state.playedCounts] as [number, number, number]
-  playedCounts[seat] += combo.cards.length
-  const playedPile = [...state.playedPile, ...combo.cards]
-  let landlordPlays = state.landlordPlays
-  if (seat === landlord) landlordPlays += 1
-
-  let multiplier = state.multiplier
-  let bombsPlayed = state.bombsPlayed
-  if (beating.kind === 'bomb' || beating.kind === 'rocket') {
-    multiplier *= 2
-    bombsPlayed += 1
-  }
-
-  if (newHand.length === 0) {
-    return finishDeal(
-      {
-        ...state,
-        hands,
-        playedCounts,
-        playedPile,
-        landlordPlays,
-        multiplier,
-        bombsPlayed,
-        trick: { lastCombo: beating, lastPlayer: seat, passCount: 0, lastPassSeat: null },
-      },
-      seat,
-    )
-  }
-
+function recordPlay(state: GameState, seat: Seat, combo: Combo): GameState {
+  const bomb = isBomb(combo)
   return {
     ...state,
-    hands,
-    playedCounts,
-    playedPile,
-    landlordPlays,
+    playedCounts: replaceAt(state.playedCounts, seat, state.playedCounts[seat] + combo.cards.length),
+    playedPile: [...state.playedPile, ...combo.cards],
+    landlordPlays: state.landlordPlays + (seat === state.bid.landlord ? 1 : 0),
+    multiplier: bomb ? state.multiplier * 2 : state.multiplier,
+    bombsPlayed: state.bombsPlayed + (bomb ? 1 : 0),
+  }
+}
+
+function springFor(state: GameState, landlordWon: boolean): GameState['spring'] {
+  if (!landlordWon) return state.landlordPlays <= 1 ? 'anti' : 'none'
+  const farmersPlayed = SEATS.some((seat) => seat !== state.bid.landlord && state.playedCounts[seat] > 0)
+  return farmersPlayed ? 'none' : 'spring'
+}
+
+function finishDeal(state: GameState, winner: Seat): GameState {
+  const { landlord } = state.bid
+  const landlordWon = winner === landlord
+  const spring = springFor(state, landlordWon)
+  const multiplier = spring === 'none' ? state.multiplier : state.multiplier * 2
+  const farmerPoints = landlordWon ? -multiplier : multiplier
+  return {
+    ...state,
+    phase: 'over',
+    winner,
+    turn: winner,
+    landlordWon,
+    spring,
     multiplier,
-    bombsPlayed,
-    turn: nextSeat(seat),
-    trick: { lastCombo: beating, lastPlayer: seat, passCount: 0, lastPassSeat: null },
+    scores: SEATS.map((seat) => (seat === landlord ? -2 * farmerPoints : farmerPoints)) as GameState['scores'],
   }
 }
 
 export function isFarmer(state: GameState, seat: Seat): boolean {
   return state.bid.landlord !== null && seat !== state.bid.landlord
+}
+
+/** The other farmer, or null for the landlord and before one is chosen. */
+export function partnerOf(state: GameState, seat: Seat): Seat | null {
+  if (!isFarmer(state, seat)) return null
+  return SEATS.find((other) => other !== seat && other !== state.bid.landlord) ?? null
 }

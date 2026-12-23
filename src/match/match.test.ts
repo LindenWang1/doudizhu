@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createGame, type GameState } from '../engine'
 import {
-  aiDelayMs,
   applySeatIntent,
   createMemoryTurnChannel,
   createMatchHost,
@@ -12,14 +11,6 @@ import {
   serializeGame,
   toWire,
 } from './index'
-
-describe('aiDelayMs', () => {
-  it('orders slow > normal > fast', () => {
-    expect(aiDelayMs('slow', 'play')).toBeGreaterThan(aiDelayMs('normal', 'play'))
-    expect(aiDelayMs('normal', 'play')).toBeGreaterThan(aiDelayMs('fast', 'play'))
-    expect(aiDelayMs('slow', 'bid')).toBeGreaterThan(aiDelayMs('fast', 'bid'))
-  })
-})
 
 describe('wire serialize', () => {
   it('round-trips GameState through JSON', () => {

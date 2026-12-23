@@ -1,14 +1,6 @@
-import {
-  applyBid,
-  applyDouble,
-  applyPlay,
-  type Difficulty,
-  type GameState,
-  type Seat,
-} from '../engine'
+import { applyIntent, type Difficulty, type GameState, type Seat, type SeatIntent } from '../engine'
 import type { SeatAdapter } from './adapters'
 import type { TurnChannel } from './channel'
-import type { SeatIntent } from './intent'
 
 export class IntentRejectedError extends Error {
   constructor(message: string) {
@@ -25,21 +17,7 @@ export function applySeatIntent(
 ): GameState {
   if (state.phase === 'over') throw new IntentRejectedError('Game over')
   if (state.turn !== seat) throw new IntentRejectedError('Not your turn')
-  if (intent.kind === 'bid') {
-    if (state.phase !== 'call' && state.phase !== 'grab') {
-      throw new IntentRejectedError('Not in bidding')
-    }
-    return applyBid(state, seat, intent.action)
-  }
-  if (intent.kind === 'double') {
-    if (state.phase !== 'double') throw new IntentRejectedError('Not in double phase')
-    return applyDouble(state, seat, intent.action)
-  }
-  if (intent.kind === 'play') {
-    if (state.phase !== 'play') throw new IntentRejectedError('Not in play')
-    return applyPlay(state, seat, intent.action)
-  }
-  throw new IntentRejectedError('Unknown intent')
+  return applyIntent(state, seat, intent)
 }
 
 export interface MatchHostOptions {

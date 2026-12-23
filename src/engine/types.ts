@@ -1,6 +1,11 @@
 /** Rank value: 3–14 = 3–A, 15 = 2, 16 = small joker, 17 = big joker */
 export type Rank = number
 
+export const ACE = 14
+export const TWO = 15
+export const SMALL_JOKER = 16
+export const BIG_JOKER = 17
+
 export type Suit = 'S' | 'H' | 'D' | 'C' | 'J'
 
 export interface Card {
@@ -35,31 +40,28 @@ export interface Combo {
 }
 
 export type Seat = 0 | 1 | 2
+export const SEATS: Seat[] = [0, 1, 2]
 
-export type Phase = 'deal' | 'call' | 'grab' | 'double' | 'play' | 'over'
+export type Phase = 'call' | 'grab' | 'double' | 'play' | 'over'
 
 /** Opt-in rule toggles (defaults off). */
 export interface GameRules {
-  /** After landlord settles, optional 加倍 round before play. */
+  /** After the landlord settles, each seat may double (加倍) before play. */
   allowDouble: boolean
-  /** Landlord hand is face-up to all seats after settle. */
+  /** The landlord's hand is face up to all seats once settled (明牌). */
   mingPai: boolean
 }
 
-export const DEFAULT_RULES: GameRules = {
-  allowDouble: false,
-  mingPai: false,
-}
+export const DEFAULT_RULES: GameRules = { allowDouble: false, mingPai: false }
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
 
 export interface BidState {
   firstCaller: Seat
   calledBy: Seat | null
-  grabTurn: Seat | null
-  /** Seats that already answered grab (or skipped) */
+  /** Seats that already answered grab */
   grabDone: Seat[]
-  /** Seats that said 不叫 — cannot grab */
+  /** Seats that said 不叫 and so cannot grab */
   passedCall: Seat[]
   landlord: Seat | null
 }
@@ -68,9 +70,10 @@ export interface PlayTrick {
   lastCombo: Combo | null
   lastPlayer: Seat | null
   passCount: number
-  /** Seat that most recently passed (for UI 不出); cleared on a play or new lead */
-  lastPassSeat: Seat | null
 }
+
+/** The last thing a seat did, for showing in front of that seat. */
+export type SeatAction = BidAction | DoubleAction | PlayAction
 
 export interface GameState {
   phase: Phase
@@ -79,24 +82,24 @@ export interface GameState {
   turn: Seat
   bid: BidState
   trick: PlayTrick
+  seatActions: [SeatAction | null, SeatAction | null, SeatAction | null]
   multiplier: number
   grabCount: number
   bombsPlayed: number
   /** Cards each seat has played this deal (for spring) */
   playedCounts: [number, number, number]
-  /** Number of distinct plays by landlord (for anti-spring) */
+  /** Number of plays by the landlord (for anti-spring) */
   landlordPlays: number
   winner: Seat | null
   landlordWon: boolean | null
   spring: 'none' | 'spring' | 'anti'
   scores: [number, number, number]
   dealSeed: number
-  /** All cards played face-up this deal (for fair 记牌) */
+  /** Every card played face up this deal */
   playedPile: Card[]
   rules: GameRules
-  /** Seats that finished 加倍 decision */
+  /** Seats that finished the 加倍 decision */
   doubleDone: Seat[]
-  /** Which seats chose 加倍 */
   doubled: [boolean, boolean, boolean]
 }
 
@@ -108,6 +111,4 @@ export type BidAction =
 
 export type DoubleAction = { type: 'double' } | { type: 'pass_double' }
 
-export type PlayAction =
-  | { type: 'play'; combo: Combo }
-  | { type: 'pass' }
+export type PlayAction = { type: 'play'; combo: Combo } | { type: 'pass' }

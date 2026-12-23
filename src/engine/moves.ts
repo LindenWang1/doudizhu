@@ -1,176 +1,107 @@
-import { canBeat, identifyCombos, primaryCombo } from './combo'
-import { isChainable } from './deck'
-import type { Card, Combo } from './types'
+import { canBeat, countRanks, identifyCombos, primaryCombo } from './combo.ts'
+import { isChainable } from './deck.ts'
+import type { Card, Combo } from './types.ts'
 
-function combinations<T>(arr: T[], k: number): T[][] {
-  if (k === 0) return [[]]
-  if (k > arr.length) return []
-  const res: T[][] = []
-  const go = (start: number, path: T[]) => {
-    if (path.length === k) {
-      res.push([...path])
-      return
-    }
-    for (let i = start; i < arr.length; i++) {
-      path.push(arr[i])
-      go(i + 1, path)
-      path.pop()
-    }
-  }
-  go(0, [])
-  return res
+type ByRank = Map<number, Card[]>
+
+function combinations<T>(items: T[], size: number): T[][] {
+  if (size === 0) return [[]]
+  return items.flatMap((item, index) =>
+    combinations(items.slice(index + 1), size - 1).map((rest) => [item, ...rest]),
+  )
 }
 
-function groupByRank(hand: Card[]): Map<number, Card[]> {
-  const m = new Map<number, Card[]>()
-  for (const c of hand) {
-    const list = m.get(c.rank) ?? []
-    list.push(c)
-    m.set(c.rank, list)
-  }
-  return m
+const ranksHolding = (byRank: ByRank, copies: number) =>
+  [...byRank.keys()].filter((rank) => byRank.get(rank)!.length >= copies).sort((a, b) => a - b)
+
+const take = (byRank: ByRank, rank: number, copies: number) => byRank.get(rank)!.slice(0, copies)
+
+function sameRankSets(byRank: ByRank): Card[][] {
+  return [...byRank.values()].flatMap((cards) => cards.map((_, index) => cards.slice(0, index + 1)))
 }
 
-function dedupeCombos(combos: Combo[]): Combo[] {
+/** Every stretch of consecutive ranks, `minLength` or longer, holding `copies` of each. */
+function runsOf(byRank: ByRank, copies: number, minLength: number): number[][] {
+  const ranks = ranksHolding(byRank, copies).filter(isChainable)
+  const runs: number[][] = []
+  for (let start = 0; start < ranks.length; start++) {
+    for (let end = start; end < ranks.length && ranks[end] - ranks[start] === end - start; end++) {
+      if (end - start + 1 >= minLength) runs.push(ranks.slice(start, end + 1))
+    }
+  }
+  return runs
+}
+
+const runCards = (byRank: ByRank, copies: number, minLength: number) =>
+  runsOf(byRank, copies, minLength).map((run) => run.flatMap((rank) => take(byRank, rank, copies)))
+
+/**
+ * Attachable cards, one entry per physical card slot of a rank. Suits never matter, so a rank with three
+ * spare cards offers its first, second and third copy instead of every way to pick them.
+ */
+function looseKickers(byRank: ByRank, core: number[], count: number): Card[][] {
+  const spare = [...byRank].filter(([rank]) => !core.includes(rank)).flatMap(([, cards]) => cards)
   const seen = new Set<string>()
-  const out: Combo[] = []
-  for (const c of combos) {
-    const key = `${c.kind}:${c.weight}:${c.length}:${c.cards
-      .map((x) => x.id)
-      .sort((a, b) => a - b)
-      .join(',')}`
-    if (seen.has(key)) continue
+  return combinations(spare, count).filter((cards) => {
+    const key = cards.map((card) => card.rank).join()
+    if (seen.has(key)) return false
     seen.add(key)
-    out.push(c)
-  }
-  return out
+    return true
+  })
 }
 
-/** Generate all legal leads from a hand. */
+function pairKickers(byRank: ByRank, core: number[], count: number): Card[][] {
+  const pairs = ranksHolding(byRank, 2)
+    .filter((rank) => !core.includes(rank))
+    .map((rank) => take(byRank, rank, 2))
+  return combinations(pairs, count).map((chosen) => chosen.flat())
+}
+
+function withKickers(byRank: ByRank, core: number[], copies: number, count: number): Card[][] {
+  const body = core.flatMap((rank) => take(byRank, rank, copies))
+  const kickers = [...looseKickers(byRank, core, count), ...pairKickers(byRank, core, count)]
+  return kickers.map((cards) => [...body, ...cards])
+}
+
+function carriedSets(byRank: ByRank): Card[][] {
+  const triples = ranksHolding(byRank, 3).flatMap((rank) => withKickers(byRank, [rank], 3, 1))
+  const airplanes = runsOf(byRank, 3, 2).flatMap((run) => withKickers(byRank, run, 3, run.length))
+  const quads = ranksHolding(byRank, 4).flatMap((rank) => withKickers(byRank, [rank], 4, 2))
+  return [...triples, ...airplanes, ...quads]
+}
+
+function rocket(hand: Card[]): Card[][] {
+  const jokers = hand.filter((card) => card.suit === 'J')
+  return jokers.length === 2 ? [jokers] : []
+}
+
+/** Every legal lead from a hand, one per distinct set of ranks. */
 export function generateLeads(hand: Card[]): Combo[] {
-  const byRank = groupByRank(hand)
-  const ranks = [...byRank.keys()].sort((a, b) => a - b)
-  const found: Combo[] = []
-
-  const pushIf = (cards: Card[]) => {
-    for (const c of identifyCombos(cards)) found.push(c)
-  }
-
-  // Singles, pairs, triples, bombs
-  for (const r of ranks) {
-    const cs = byRank.get(r)!
-    for (let k = 1; k <= Math.min(4, cs.length); k++) {
-      pushIf(cs.slice(0, k))
-    }
-  }
-
-  // Rocket
-  if (byRank.has(16) && byRank.has(17)) {
-    pushIf([byRank.get(16)![0], byRank.get(17)![0]])
-  }
-
-  // Straights
-  const chainRanks = ranks.filter(isChainable)
-  for (let len = 5; len <= chainRanks.length; len++) {
-    for (let i = 0; i + len - 1 < chainRanks.length; i++) {
-      const slice = chainRanks.slice(i, i + len)
-      if (slice[slice.length - 1] - slice[0] !== len - 1) continue
-      if (!slice.every((r) => (byRank.get(r)?.length ?? 0) >= 1)) continue
-      pushIf(slice.map((r) => byRank.get(r)![0]))
-    }
-  }
-
-  // Pair chains
-  for (let len = 3; len <= chainRanks.length; len++) {
-    for (let i = 0; i + len - 1 < chainRanks.length; i++) {
-      const slice = chainRanks.slice(i, i + len)
-      if (slice[slice.length - 1] - slice[0] !== len - 1) continue
-      if (!slice.every((r) => (byRank.get(r)?.length ?? 0) >= 2)) continue
-      pushIf(slice.flatMap((r) => byRank.get(r)!.slice(0, 2)))
-    }
-  }
-
-  // Airplanes ± wings
-  for (let len = 2; len <= 6; len++) {
-    for (let i = 0; i + len - 1 < chainRanks.length; i++) {
-      const slice = chainRanks.slice(i, i + len)
-      if (slice[slice.length - 1] - slice[0] !== len - 1) continue
-      if (!slice.every((r) => (byRank.get(r)?.length ?? 0) >= 3)) continue
-      const body = slice.flatMap((r) => byRank.get(r)!.slice(0, 3))
-      pushIf(body)
-
-      const rest = hand.filter((c) => !body.includes(c))
-      // singles wings
-      for (const wings of combinations(rest, len)) {
-        pushIf([...body, ...wings])
-      }
-      // pair wings
-      const pairSources = [...groupByRank(rest).entries()].filter(([, cs]) => cs.length >= 2)
-      if (pairSources.length >= len) {
-        for (const chosen of combinations(pairSources, len)) {
-          const wings = chosen.flatMap(([, cs]) => cs.slice(0, 2))
-          pushIf([...body, ...wings])
-        }
-      }
-    }
-  }
-
-  // Triple + kicker
-  for (const r of ranks) {
-    const trip = byRank.get(r)!
-    if (trip.length < 3) continue
-    const body = trip.slice(0, 3)
-    const rest = hand.filter((c) => !body.includes(c))
-    for (const k of rest) pushIf([...body, k])
-    for (const [, cs] of groupByRank(rest)) {
-      if (cs.length >= 2) pushIf([...body, ...cs.slice(0, 2)])
-    }
-  }
-
-  // Four + two
-  for (const r of ranks) {
-    const quad = byRank.get(r)!
-    if (quad.length < 4) continue
-    const body = quad.slice(0, 4)
-    const rest = hand.filter((c) => !body.includes(c))
-    for (const pair of combinations(rest, 2)) {
-      if (pair[0].rank !== pair[1].rank) pushIf([...body, ...pair])
-    }
-    const pairSrc = [...groupByRank(rest).entries()].filter(([, cs]) => cs.length >= 2)
-    for (const chosen of combinations(pairSrc, 2)) {
-      pushIf([...body, ...chosen.flatMap(([, cs]) => cs.slice(0, 2))])
-    }
-  }
-
-  return dedupeCombos(found)
-}
-
-export function generateBeats(hand: Card[], prev: Combo): Combo[] {
-  return generateLeads(hand).filter((c) => canBeat(c, prev))
+  const byRank = countRanks(hand)
+  const sets = [
+    ...sameRankSets(byRank),
+    ...rocket(hand),
+    ...runCards(byRank, 1, 5),
+    ...runCards(byRank, 2, 3),
+    ...runCards(byRank, 3, 2),
+    ...carriedSets(byRank),
+  ]
+  return sets.flatMap(identifyCombos)
 }
 
 export function legalMoves(hand: Card[], prev: Combo | null): Combo[] {
-  if (!prev) return generateLeads(hand)
-  return generateBeats(hand, prev)
+  const leads = generateLeads(hand)
+  return prev ? leads.filter((combo) => canBeat(combo, prev)) : leads
 }
 
-export function selectionError(
-  selected: Card[],
-  prev: Combo | null,
-  lang: 'en' | 'zh',
-): string | null {
-  if (selected.length === 0) {
-    return lang === 'zh' ? '请选择要出的牌' : 'Select cards to play'
-  }
-  const readings = identifyCombos(selected)
-  if (readings.length === 0) {
-    return lang === 'zh' ? '不是合法牌型' : 'Not a legal combination'
-  }
-  if (!prev) return null
-  if (readings.some((c) => canBeat(c, prev))) return null
-  const sample = primaryCombo(selected)
-  if (sample && sample.kind !== prev.kind && sample.kind !== 'bomb' && sample.kind !== 'rocket') {
-    return lang === 'zh' ? '牌型或张数须与上家相同' : 'Must match type and length'
-  }
-  return lang === 'zh' ? '必须比上家更大' : 'Must beat the previous play'
+export type SelectionProblem = 'empty' | 'not_a_shape' | 'wrong_shape' | 'too_low'
+
+/** What stops the selected cards from being played, or null when they can be. */
+export function selectionProblem(selected: Card[], prev: Combo | null): SelectionProblem | null {
+  if (selected.length === 0) return 'empty'
+  const natural = primaryCombo(selected)
+  if (!natural) return 'not_a_shape'
+  if (!prev || identifyCombos(selected).some((combo) => canBeat(combo, prev))) return null
+  const comparable = natural.kind === prev.kind && natural.length === prev.length
+  return comparable || prev.kind === 'rocket' || natural.kind === 'bomb' ? 'too_low' : 'wrong_shape'
 }

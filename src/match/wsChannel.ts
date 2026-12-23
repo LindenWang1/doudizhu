@@ -1,5 +1,5 @@
 import type { GameState, Seat } from '../engine'
-import type { SeatIntent } from './intent'
+import type { SeatIntent } from '../engine'
 import type { TurnChannel } from './channel'
 import { toWire, type WireGameState } from './wire'
 

@@ -1,5 +1,3 @@
-export type { AiPace } from './aiPace'
-export { aiDelayMs } from './aiPace'
 export type { SeatAdapter, SeatKind } from './adapters'
 export {
   createAiAdapter,
@@ -10,7 +8,6 @@ export {
 } from './adapters'
 export type { TurnChannel } from './channel'
 export { createMemoryTurnChannel } from './channel'
-export type { SeatIntent } from './intent'
 export {
   applySeatIntent,
   createMatchHost,

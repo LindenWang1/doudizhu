@@ -14,7 +14,6 @@ import {
   toWire,
 } from './index'
 import { createGame } from '../engine'
-import { aiDelayMs } from './aiPace'
 
 beforeEach(() => {
   _resetLobbyForTests()
@@ -66,13 +65,6 @@ describe('mock websocket channel', () => {
     await new Promise((r) => setTimeout(r, 5))
     expect(seen).toContain(77)
     expect(toWire(state).dealSeed).toBe(77)
-  })
-})
-
-describe('latency-aware AI pace', () => {
-  it('pads delay for mixed tables', () => {
-    expect(aiDelayMs('fast', 'play', 200)).toBe(aiDelayMs('fast', 'play') + 200)
-    expect(aiDelayMs('normal', 'bid', 900)).toBe(aiDelayMs('normal', 'bid') + 800)
   })
 })
 

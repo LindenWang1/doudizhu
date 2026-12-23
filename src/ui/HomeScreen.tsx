@@ -1,0 +1,140 @@
+import { CalendarBlankIcon, ChartBarIcon, GearSixIcon, GraduationCapIcon, TranslateIcon } from '@phosphor-icons/react'
+import { motion } from 'motion/react'
+import type { Card, Difficulty } from '../engine'
+import type { HistoryEntry } from '../game/history'
+import { COPY, useCopy, type Lang } from '../i18n'
+import { StampMark } from './art/StampMark'
+import { WheatField } from './art/WheatField'
+import { PlayingCard } from './cards/PlayingCard'
+import { Button } from './kit/Button'
+import { Choice } from './kit/Choice'
+import { MOVE } from './table/motion'
+
+const FAN: Card[] = [
+  { id: 17, rank: 17, suit: 'J' },
+  { id: 16, rank: 16, suit: 'J' },
+  { id: 15, rank: 15, suit: 'S' },
+  { id: 14, rank: 14, suit: 'H' },
+  { id: 13, rank: 13, suit: 'C' },
+]
+
+/** The best five cards in the deck, opening like a hand being picked up. */
+function CardFan() {
+  return (
+    <div aria-hidden="true" className="relative h-40 w-64 max-sm:cramped:h-30 sm:h-56 sm:w-96 short:hidden">
+      {FAN.map((card, index) => {
+        const offset = index - (FAN.length - 1) / 2
+        return (
+          <motion.span
+            key={card.id}
+            initial={{ opacity: 0, rotate: 0, x: '-50%' }}
+            animate={{ opacity: 1, rotate: offset * 15, x: '-50%' }}
+            transition={{ ...MOVE, duration: 0.8, delay: 0.15 }}
+            className="absolute bottom-0 left-1/2 block origin-[50%_170%]"
+          >
+            <PlayingCard card={card} size="hand" />
+          </motion.span>
+        )
+      })}
+    </div>
+  )
+}
+
+interface HomeScreenProps {
+  lang: Lang
+  difficulty: Difficulty
+  canResume: boolean
+  daily: HistoryEntry | null
+  onLang: (lang: Lang) => void
+  onDifficulty: (difficulty: Difficulty) => void
+  onDeal: () => void
+  onResume: () => void
+  onDaily: () => void
+  onOpen: (panel: 'history' | 'settings' | 'rules') => void
+}
+
+function DailyCard({ daily, onDaily }: Pick<HomeScreenProps, 'daily' | 'onDaily'>) {
+  const { home, signed } = useCopy()
+  return (
+    <button
+      type="button"
+      onClick={onDaily}
+      className="flex w-full items-center gap-4 rounded-control bg-surface-raised px-4 py-3 text-left shadow-ring transition-[background-color,scale] duration-150 hover:bg-surface-hover active:scale-[0.98]"
+    >
+      <CalendarBlankIcon weight="duotone" className="shrink-0 text-heading text-accent-text" aria-hidden="true" />
+      <span>
+        <span className="block text-body font-semibold">{home.daily}</span>
+        <span className="block text-small text-text-muted">
+          {daily ? home.dailyDone(signed(daily.humanScore)) : home.dailyWaiting}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+export function HomeScreen(props: HomeScreenProps) {
+  const { lang, difficulty, canResume, daily, onLang, onDifficulty, onDeal, onResume, onDaily, onOpen } = props
+  const { home, levels, levelNotes, actions, title, otherLanguage } = useCopy()
+  const otherLang: Lang = lang === 'en' ? 'zh' : 'en'
+  return (
+    <main className="night relative flex min-h-dvh flex-col overflow-hidden">
+      <WheatField className="absolute inset-x-0 bottom-0 h-32 w-full opacity-60 sm:h-52 short:h-28" />
+      <nav className="relative z-10 flex flex-wrap items-center justify-end gap-1 p-3 sm:p-5 short:p-2">
+        <Button variant="ghost" onClick={() => onOpen('rules')}>
+          <GraduationCapIcon className="text-lead max-[23rem]:hidden" aria-hidden="true" />
+          {actions.rules}
+        </Button>
+        <Button variant="ghost" onClick={() => onOpen('history')}>
+          <ChartBarIcon className="text-lead max-[23rem]:hidden" aria-hidden="true" />
+          {actions.history}
+        </Button>
+        <Button variant="ghost" aria-label={actions.settings} title={actions.settings} size="icon" onClick={() => onOpen('settings')}>
+          <GearSixIcon />
+        </Button>
+        <Button variant="ghost" lang={COPY[otherLang].htmlLang} onClick={() => onLang(otherLang)}>
+          <TranslateIcon className="text-lead max-[23rem]:hidden" aria-hidden="true" />
+          {otherLanguage}
+        </Button>
+      </nav>
+
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 max-sm:cramped:gap-5 px-5 pb-28 sm:px-8 lg:pb-48 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,24rem)] lg:gap-16 short:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] short:gap-6 short:pb-4">
+        <div className="flex flex-col items-center gap-6 lg:items-start short:items-start short:gap-3">
+          <CardFan />
+          <div>
+            <h1 className="flex flex-wrap items-center justify-center gap-x-5 lg:justify-start">
+              <span lang="zh-Hans" className="font-brush text-display leading-none font-normal text-text">
+                斗地主
+              </span>
+              {lang === 'en' && <span className="sr-only">{title}</span>}
+              <span className="rotate-6 max-sm:cramped:hidden short:hidden">
+                <StampMark size={72} />
+              </span>
+            </h1>
+            <p className="mt-3 max-w-md text-center text-lead text-text-muted lg:text-left short:text-left short:text-body">{home.pitch}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-panel bg-surface/85 p-5 shadow-panel sm:p-6 short:p-3">
+          {canResume && (
+            <Button size="lg" variant="primary" onClick={onResume}>
+              {home.resume}
+            </Button>
+          )}
+          <Button size="lg" variant={canResume ? 'secondary' : 'primary'} onClick={onDeal}>
+            {canResume ? home.newHand : home.deal}
+          </Button>
+          <DailyCard daily={daily} onDaily={onDaily} />
+          <div className="mt-3 short:mt-0">
+            <Choice
+              label={home.level}
+              value={difficulty}
+              options={(['easy', 'normal', 'hard'] as const).map((value) => ({ value, label: levels[value] }))}
+              onChange={onDifficulty}
+            />
+            <p className="mt-2 min-h-11 text-small text-text-muted short:hidden">{levelNotes[difficulty]}</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  )
+}

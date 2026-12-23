@@ -1,6 +1,5 @@
-import { chooseBid, chooseDouble, choosePlay } from '../engine'
-import type { Difficulty, GameState, Seat } from '../engine'
-import type { SeatIntent } from './intent'
+import { chooseIntent } from '../ai/players'
+import { viewFrom, type Difficulty, type GameState, type Seat, type SeatIntent } from '../engine'
 
 export type SeatKind = 'human' | 'ai' | 'remote'
 
@@ -25,16 +24,7 @@ export function createAiAdapter(seat: Seat): SeatAdapter {
     kind: 'ai',
     propose(state, difficulty) {
       if (state.turn !== seat || state.phase === 'over') return null
-      if (state.phase === 'call' || state.phase === 'grab') {
-        return { kind: 'bid', action: chooseBid(state, seat, difficulty) }
-      }
-      if (state.phase === 'double') {
-        return { kind: 'double', action: chooseDouble(state, seat, difficulty) }
-      }
-      if (state.phase === 'play') {
-        return { kind: 'play', action: choosePlay(state, seat, difficulty) }
-      }
-      return null
+      return chooseIntent(viewFrom(state, seat), difficulty)
     },
   }
 }

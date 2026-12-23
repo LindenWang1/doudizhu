@@ -1,5 +1,5 @@
 import type { GameState, Seat } from '../engine'
-import type { SeatIntent } from './intent'
+import type { SeatIntent } from '../engine'
 import { DdzNetClient, type NetMessage } from './netClient'
 import { fromWire, toWire, type WireGameState } from './wire'
 

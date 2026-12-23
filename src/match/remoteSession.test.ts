@@ -44,7 +44,7 @@ describe('remoteSession', () => {
     const state = createGame(9, 0)
     session.publish(state)
     expect(sent[0]?.type).toBe('state')
-    expect((sent[0]?.wire as { dealSeed: number }).dealSeed).toBe(state.dealSeed)
+    expect((sent[0].wire as { dealSeed: number }).dealSeed).toBe(state.dealSeed)
     session.close()
   })
 

@@ -1,4 +1,4 @@
-import type { Card, Rank, Suit } from './types'
+import type { Card, Rank, Suit } from './types.ts'
 
 const SUITS: Suit[] = ['S', 'H', 'D', 'C']
 /** Display ranks 3..A map to values 3..14; 2 → 15 */
@@ -70,15 +70,11 @@ export function deal(seed?: number): {
   return { hands, kitty, seed: seedUsed }
 }
 
-export function rankLabel(rank: Rank, lang: 'en' | 'zh' = 'en'): string {
-  if (rank === 16) return lang === 'zh' ? '小王' : 'SJ'
-  if (rank === 17) return lang === 'zh' ? '大王' : 'BJ'
-  if (rank === 15) return '2'
-  if (rank === 14) return 'A'
-  if (rank === 13) return 'K'
-  if (rank === 12) return 'Q'
-  if (rank === 11) return 'J'
-  return String(rank)
+const LETTER_RANKS: Record<number, string> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '2' }
+
+/** The corner index on a card. Jokers have no rank to print, so callers name them. */
+export function rankLabel(rank: Rank): string {
+  return LETTER_RANKS[rank] ?? String(rank)
 }
 
 export function isChainable(rank: Rank): boolean {
