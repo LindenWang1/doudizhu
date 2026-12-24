@@ -37,7 +37,7 @@ No level looks at cards it shouldn't see. Try a matchup with `npm run arena -- n
 - 24 endgame puzzles with every card face up. Each has exactly one winning first play, and the tests prove it.
 - A papercut village at night, characters who react to the play, and a lantern that lights each time the stake doubles.
 - Hints, take backs, a card counter and tips that appear as you need them.
-- One tap lifts a whole answer to the play on the table. You can also pick cards by tapping them one by one, dragging across them or from the keyboard, and group them as you like.
+- One tap lifts a whole answer to the play on the table. Keep tapping the same rank to build a bomb. You can also pick cards by tapping them one by one, dragging across them or from the keyboard, and group them as you like.
 - A daily deal that is the same for everyone. Your first try counts, and leaving doesn't get you another.
 - Deal numbers, so a friend can play the same cards.
 - Add `?lang=zh` or `?lang=en` to the address to choose the language in a link.

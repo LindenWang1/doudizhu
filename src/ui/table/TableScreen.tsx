@@ -5,7 +5,7 @@ import { comboThatBeats, viewFrom, type Card, type GameState, type Seat, type Se
 import { adviceFor, type Advice } from '../../game/coach'
 import { problemWith, promptFor, tipFor } from '../../game/prompts'
 import type { Settings } from '../../game/settings'
-import { wholePlayFor } from '../../game/smartPick'
+import { liftFor, type Lift } from '../../game/smartPick'
 import { EMOTE_IDS, type EmoteId } from '../../game/emotes'
 import { HUMAN, type Table } from '../../game/table'
 import { useHand } from '../../hooks/useHand'
@@ -62,6 +62,7 @@ function useYourTurn({ table, onAct, settings, puzzle }: Pick<TableScreenProps, 
   const { game } = table
   const hand = useHand(game.hands[HUMAN], settings.sortMode)
   const [hintIndex, setHintIndex] = useState(0)
+  const [lift, setLift] = useState<Lift | null>(null)
   const choices = puzzle?.choices
   const hints = useMemo(() => (isYourPlay(game) ? (choices ?? hintsFor(viewFrom(game, HUMAN))) : NO_HINTS), [game, choices])
   const combo = isYourPlay(game) && hand.pickedCards.length > 0 ? comboThatBeats(hand.pickedCards, game.trick.lastCombo) : null
@@ -74,8 +75,12 @@ function useYourTurn({ table, onAct, settings, puzzle }: Pick<TableScreenProps, 
 
   function tap(id: number) {
     const card = game.hands[HUMAN].find((held) => held.id === id)
-    const whole = settings.smartPick && hand.pickedCards.length === 0 && card && wholePlayFor(card, hints.plays, game.trick.lastCombo)
-    if (whole) hand.pick(whole)
+    const next =
+      settings.smartPick && card
+        ? liftFor({ card, hand: game.hands[HUMAN], picked: hand.pickedCards, lift, answers: hints.plays, toBeat: game.trick.lastCombo })
+        : null
+    setLift(next)
+    if (next) hand.pick(next.ids)
     else hand.toggle(id)
   }
 
