@@ -42,6 +42,7 @@ No level looks at cards it shouldn't see. Try a matchup with `npm run arena -- n
 - Deal numbers, so a friend can play the same cards.
 - Add `?lang=zh` or `?lang=en` to the address to choose the language in a link.
 - Three cloth colours, high contrast, reduced motion, sounds and spoken plays.
+- After the first visit, practice hands and puzzles work without a connection, and you can add the game to your home screen.
 - Your hand, scores and record stay in your browser.
 
 The rules are in [docs/rules.md](docs/rules.md).
@@ -93,6 +94,7 @@ npm run rooms   # in a second terminal, only for online rooms
 | `src/ai` | The three computer levels, hints and the endgame solver |
 | `src/game` | The table's state, settings, history, daily deal, puzzles and sound |
 | `src/online` | Room rules, messages and the connection to a room |
+| `offline` | Saves a copy of each build on the player's device, with only the font pieces the game uses |
 | `server` | The Cloudflare Worker that runs the rooms |
 | `src/ui` | Screens, cards and artwork |
 | `src/i18n` | All text in both languages |
